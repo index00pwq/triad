@@ -49,6 +49,10 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
 </head>
 <body>
 <div class="ptr" id="ptr" aria-hidden="true"><div class="ptr-i"><span class="ptr-d"></span><span id="ptrTxt">引っ張って更新</span></div></div>
+<!-- 振動のための隠し部品。iOSの「スイッチ」部品は指で踏まれると触覚フィードバックを出すので、
+     それを借りている。ずっと置いておかないとWebKitが実体を作ってくれないことがあるので消さないこと -->
+<input class="hapsw" id="hapSw" type="checkbox" switch aria-hidden="true" tabindex="-1">
+<label class="hapsw" id="hapTick" for="hapSw" aria-hidden="true"></label>
 <div class="wrap">
 
 <style>
@@ -75,9 +79,12 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
     <button class="iconbtn" id="theme" aria-label="配色を切り替え">
       <svg width="19" height="19" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.4a8.6 8.6 0 0 1 0 17.2z" fill="currentColor"/></svg>
     </button>
-    <button class="iconbtn" id="refresh" aria-label="最新の価格と残高を取得">
-      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>
-    </button>
+    <span class="hapwrap">
+      <button class="iconbtn" id="refresh" aria-label="最新の価格と残高を取得">
+        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>
+      </button>
+      <label class="hapovl" data-hap="refresh" for="hapSw" aria-hidden="true"></label>
+    </span>
   </div>
 </header>
 <section class="hero">
@@ -263,10 +270,13 @@ textarea{min-height:96px;font-size:13px}
   </div>
   <div class="card">
     <h2>Haptics</h2>
-    <p class="lead">更新が終わったときに、軽く振動させます。iPhoneのSafariは振動の仕組みを正式には用意していないので、iOSのバージョンによっては反応しません。下の「試す」で今すぐ確かめられます。マナーモードや低電力モードでも鳴らないことがあります。</p>
+    <p class="lead">更新のときに軽く「トン」と鳴らします。iPhoneのSafariには振動を鳴らす命令がないので、iOSのスイッチ部品をこっそり踏んで鳴らしています。iOSのバージョンで効く方式が違うので、下のふたつを押して、どちらで感じるか確かめてください。マナーモードや低電力モードでは鳴りません。</p>
     <div class="seg" role="tablist"><button data-hp="1">On</button><button data-hp="0">Off</button></div>
-    <button class="btn sm" id="hapTest" style="margin-left:8px">試す</button>
-    <p class="note" id="hapMsg"></p>
+    <div class="step">
+      <span class="hapwrap"><button class="btn sm">① 指で試す</button><label class="hapovl" data-hap="test" for="hapSw" aria-hidden="true"></label></span>
+      <button class="btn sm" data-hapauto="1">② 自動で試す</button>
+    </div>
+    <p class="note" id="hapMsg">①は押した指そのもので鳴らす方式。新しいiOSでもこちらは効きます。②はアプリから鳴らす方式で、iOS 26.5あたりから効かなくなりました。</p>
   </div>
   <div class="card">
     <h2>Backup</h2>
@@ -285,6 +295,12 @@ textarea{min-height:96px;font-size:13px}
 .tabs button{min-height:52px;border:0;background:none;color:var(--faint);font:500 9.5px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;display:grid;justify-items:center;gap:4px;cursor:pointer}
 .tabs button svg{width:22px;height:22px}
 .tabs button.on{color:var(--ink)}
+
+/* 振動の隠し部品とオーバーレイ */
+.hapsw{position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;pointer-events:none;z-index:-1;margin:0}
+.hapwrap{position:relative;display:inline-grid}
+.hapovl{position:absolute;inset:0;border-radius:99px;cursor:pointer;z-index:2}
+html.nohap .hapovl[data-hap="refresh"]{display:none}
 
 /* 引っ張って更新 */
 .ptr{position:fixed;top:0;left:0;right:0;height:0;display:flex;justify-content:center;pointer-events:none;z-index:20;opacity:0;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .18s}
@@ -529,23 +545,20 @@ async function fetchOthers() {
 }
 
 const status = {};
-/* 更新できたときに軽く振動させる。
-   AndroidはWeb標準の navigator.vibrate が使える。
-   iPhoneのSafariは振動APIを持っていないので、スイッチ型チェックボックス
-   （<input type=checkbox switch>）をタップしたときにiOSが出す触覚フィードバックを借りる。
-   iOS 17.4〜26.4で動くという報告があり、塞がれている端末では黙って何も起きないだけ。
-   「できたら鳴る」おまけなので、ここが失敗しても他の処理は止めないこと */
-function tick() {
-  try {
-    const l = document.createElement('label'), i = document.createElement('input');
-    i.type = 'checkbox'; i.setAttribute('switch', '');
-    l.appendChild(i); l.setAttribute('aria-hidden', 'true');
-    l.style.cssText = 'position:fixed;top:0;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none';
-    document.body.appendChild(l);
-    l.click();
-    document.body.removeChild(l);
-  } catch(e) {}
-}
+/* 振動。iPhoneには2つの道があり、iOSのバージョンでどちらが効くか変わる。
+   【A: 指で踏む】 本物のボタンの上に透明な <label for="hapSw"> を重ねておく。
+     指がラベルを叩くと、それが信用されたクリック（isTrusted）としてスイッチに届き、
+     iOSが触覚フィードバックを出す。iOS 17.4以降ならこれが効く。
+     ボタン本来の動きは、このラベルの click を拾って自分で呼ぶ（下の [data-hap]）。
+     ラベルは前面にあるのでボタン自身はクリックされず、二重に動くことはない。
+     キーボードやVoiceOverからの操作はボタン本体に届くので、そちらも生きている。
+   【B: アプリから鳴らす】 tick() がラベルをプログラムから click する。
+     これは isTrusted=false になるため、WebKitが塞いだ iOS 26.5 以降では鳴らない（17.4〜26.4では鳴る）。
+     引っ張って更新のしきい値と、更新完了の合図はこちらを使っている。
+   Androidは navigator.vibrate が使えるので、そちらが最優先。
+   どれも「できたら鳴る」おまけなので、失敗しても他の処理は止めないこと */
+function tick() { try { $('hapTick').click(); } catch(e) {} }
+function applyHaptic() { document.documentElement.classList.toggle('nohap', S.haptic === false); }
 function buzz(n) {
   if (!S.haptic) return;
   n = n || 1;
@@ -861,8 +874,17 @@ document.addEventListener('click', e => {
   if (rw) { const k = rw.dataset.row; openRow.has(k) ? openRow.delete(k) : openRow.add(k); if (window._sn) renderHome(window._sn); }
   const h = e.target.closest('[data-h]'); if (h) { S.hmode = h.dataset.h; save(); renderHist(); }
   const hd = e.target.closest('[data-hd]'); if (hd) { S.hdays = +hd.dataset.hd; save(); renderHist(); }
+  /* 透明ラベルのタップ。本物のボタンの代わりにここで動かす（上のコメント【A】） */
+  const hv = e.target.closest('[data-hap]');
+  if (hv) {
+    if (hv.dataset.hap === 'refresh') refresh(true);
+    else $('hapMsg').textContent = '①で鳴らしました。感じたなら、更新ボタンを押したときも鳴ります。感じなければ②も試してください。';
+  }
+  const ha = e.target.closest('[data-hapauto]');
+  if (ha) { const was = S.haptic; S.haptic = true; buzz(1); S.haptic = was;
+    $('hapMsg').textContent = '②で鳴らしました。これで感じるなら、引っ張って更新したときや更新が終わったときにも鳴ります。'; }
   const hp = e.target.closest('[data-hp]');
-  if (hp) { S.haptic = hp.dataset.hp === '1'; save(); renderSet(); if (S.haptic) buzz(1); }
+  if (hp) { S.haptic = hp.dataset.hp === '1'; save(); applyHaptic(); renderSet(); }
   const a = e.target.closest('[data-amt]'); if (a) { S.monthly = Math.max(0, num(S.monthly) + num(a.dataset.amt)); save(); renderPlan(window._sn); }
 });
 document.addEventListener('keydown', e => {
@@ -870,10 +892,6 @@ document.addEventListener('keydown', e => {
   if (rw && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rw.click(); }
 });
 $('refresh').addEventListener('click', () => refresh(true));
-$('hapTest').addEventListener('click', () => {
-  const was = S.haptic; S.haptic = true; buzz(1); S.haptic = was;
-  $('hapMsg').textContent = was ? '鳴らしてみました。何も感じなければ、このiPhoneでは使えません。' : '今はオフですが、鳴らしてみました。';
-});
 $('monthly').addEventListener('input', e => { S.monthly = num(e.target.value); save(); renderPlan(window._sn); });
 $('monthly').addEventListener('blur', () => { S.monthly = Math.floor(num(S.monthly) / 1000) * 1000; save(); renderPlan(window._sn); });
 const bind = (id, fn, refetch) => $(id).addEventListener('change', e => { fn(e.target.value.trim()); save(); refetch ? refresh() : render(); });
@@ -923,6 +941,7 @@ $('theme').addEventListener('click', () => {
 });
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.theme === 'auto') applyTheme(); }); } catch(e) {}
 applyTheme();
+applyHaptic();
 
 /* ---------- 引っ張って更新 ---------- */
 {

@@ -165,6 +165,7 @@ detail(k, sn)  配分タブの行を開いたときの内訳（メイン3銘柄�
 render*()      画面描画（renderTop / renderHome / renderPlan / renderStake / renderHist / renderSet）
 migrate()      古い保存データの移行。起動時とバックアップ読み込み後に呼ぶ
 applyTheme()   S.theme から data-theme と theme-color を決める
+applyHaptic()  S.haptic から html.nohap を付け外しする
 buzz(n) / tick()  振動（下記）
 #ptr のブロック  引っ張って更新（touchstart / touchmove / touchend）
 ```
@@ -202,14 +203,34 @@ Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。
 - スマホ前提。タップ領域は最低 44〜52px
 - **更新は引っ張って更新（pull to refresh）。** いちばん上で下に引くと `#ptr` のピルが出て、64px 超えて離すと `refresh(true)` が走る。ヘッダーの更新ボタンはPCと支援技術のために残してある（`#refresh` の `disabled` を二重起動の防止にも使っている）
 
-### 振動（`buzz()` / `tick()`）
+### 振動
 
+**iPhoneのSafariには振動を鳴らす命令がない。** `navigator.vibrate` は未実装で、Appleも対応予定を出していない。
+代わりに、iOSの**スイッチ部品（`<input type="checkbox" switch>`、Safari 17.4で追加）が指で踏まれると触覚フィードバックを出す**ことを利用している。方式は2つあり、iOSのバージョンで効くほうが変わる。
+
+**【A】指で踏む（`[data-hap]` のオーバーレイ）— iOS 17.4以降ならこれが効く**
+
+- `<input class="hapsw" id="hapSw" type="checkbox" switch>` を body に**常設**する。1×1・`opacity:0`・`pointer-events:none`・`z-index:-1`。
+  いったん消すとWebKitがネイティブのスイッチを実体化してくれないことがあるので、**消さないこと**
+- 本物のボタンの上に、透明な `<label class="hapovl" data-hap="…" for="hapSw">` を重ねる（`.hapwrap` が `position:relative` の親）
+- 指がラベルを叩く → **信用されたクリック（isTrusted=true）**としてスイッチに届く → iOSが鳴らす
+- ボタン本来の動きは、このラベルの `click` を拾って自分で呼ぶ。ラベルが前面なのでボタン自身はクリックされず、**二重には動かない**
+- キーボードとVoiceOverはボタン本体に届くので、そちらも生きている（`#refresh` の click リスナーは残すこと）
+- `S.haptic` がオフのときは `html.nohap` が付いて `[data-hap="refresh"]` のラベルだけ消える。するとタップは本物のボタンに届くので、更新は普通に動く
+
+**【B】アプリから鳴らす（`tick()`）— iOS 26.4以前だけ**
+
+- 常設の `<label id="hapTick" for="hapSw">` をプログラムから `.click()` する
+- これは `isTrusted=false` になり、**WebKitが塞いだ iOS 26.5 以降では鳴らない**（WebKit bug 309082）
+- 引っ張って更新のしきい値超えと、更新完了の合図はこちら。鳴らない端末では黙って何も起きないだけ
+
+**共通**
+
+- Androidは `navigator.vibrate` が使えるので最優先（`buzz()` の先頭）
 - 鳴らすのは**ユーザーが自分で更新したときだけ**。`refresh(byUser)` の `byUser` が真のときに、成功なら1回、1つでも失敗していたら2回。起動時・復帰時・設定変更後の自動更新では鳴らさない
-- 引っ張って更新で**しきい値（64px）を超えた瞬間にも1回**鳴らす（「離していい」の合図）。超えている間は連打せず、戻すと再度鳴らせる
-- Androidは `navigator.vibrate`。**iPhoneのSafariは振動APIを持っていない**ので、`<input type="checkbox" switch>` を作って `<label>` ごとクリックし、iOSが出す触覚フィードバックを借りる。要素はすぐ捨てる
-  - iOS 17.4〜26.4 で動く報告があるが、**26.5 で塞がれたという報告もある**。動かない端末では黙って何も起きないだけ。「できたら鳴る」おまけなので、ここが失敗しても他の処理を止めないこと
-  - 実際に鳴るかは端末でしか分からないので、設定の Haptics カードに「試す」ボタンを置いてある。これは `S.haptic` がオフでも鳴らす（確認用のため）
-  - タッチ操作の最中に呼ぶほうが鳴りやすい。更新完了時の振動は、通信に時間がかかるとiOS側の user activation が切れて無視されることがある
+- 引っ張って更新で**しきい値（64px）を超えた瞬間にも1回**（「離していい」の合図）。超えている間は連打せず、戻すと再度鳴らせる
+- 実際に鳴るかは端末でしか分からないので、設定の Haptics カードに**①指で試す（A方式）/ ②自動で試す（B方式）**を置いてある。どちらも `S.haptic` がオフでも鳴らす（確認用のため）
+- 「できたら鳴る」おまけなので、**ここが失敗しても他の処理は絶対に止めないこと**
 
 ---
 
