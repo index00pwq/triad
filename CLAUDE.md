@@ -39,7 +39,7 @@ LINK は必ず `chainlink`（イーサリアム上のLINK本体）。ブリッ�
 | 銘柄 | CoinGecko id | 枚数の取得元 |
 |---|---|---|
 | SOL | `solana` | `solAddr` から自動 |
-| TRX | `tron` | `trxAddr` から自動（ステーク中の `frozenV2` も合算） |
+| TRX | `tron` | `trxAddr` から自動（ステーク中の `frozenV2` も合算。凍結分は `C.bal.staked.TRX` に別途控える） |
 | AAVE | `aave` | `ethAddr` から自動（ERC-20 `balanceOf`） |
 | LTC | `litecoin` | `ltcAddr` から自動 |
 | UNI | `uniswap` | `ethAddr` から自動（ERC-20 `balanceOf`） |
@@ -75,12 +75,14 @@ btcAddr   ビットコイン（カンマ/空白区切りで複数可）
 solAddr   ソラナ
 trxAddr   トロン
 ltcAddr   ライトコイン
-stakedEth     ステーク中ETH（手入力）
+stakedEth     ステーク中ETH（手入力・Trust Nodes）
+stakedSol     ステーク中SOL（手入力・Trust Wallet）。その他コインのSOL枚数に加算される
 manual        {btc, eth, link} 自動で取れない分の手入力
 others        その他コイン（手入力ぶんの枚数 q を持つ）
 target        {btc:30, eth:20, link:40, other:10}
 monthly       毎月の積立額
-aprOverride   {eth, link} 年率の手動上書き
+aprOverride   {eth, link, sol, trx} 年率の手動上書き
+theme         'auto' | 'light' | 'dark'（既定は auto＝端末の設定に従う）
 history       日次の記録（下記）
 view, hmode, hdays   表示状態
 ```
@@ -102,8 +104,8 @@ at     記録した時刻
 
 ```
 prices   CoinGecko の価格
-bal      {eth, stlink, btc, other:{SOL,TRX,AAVE,LTC,UNI,AVAX}}
-apr      {eth, link, src}
+bal      {eth, stlink, btc, other:{SOL,TRX,AAVE,LTC,UNI,AVAX}, staked:{TRX}}
+apr      {eth, link, sol, trx, src}
 t        各取得の最終時刻
 ```
 
@@ -124,6 +126,8 @@ t        各取得の最終時刻
 | LTC 残高 | `litecoinspace.org/api/address/{addr}`（mempool.space と同じ形） |
 | ETH 年率 | `eth-api.lido.fi/v1/protocol/steth/apr/sma`（stETH の7日平均） |
 | stLINK 年率 | `yields.llama.fi/pools` |
+| SOL 年率 | `yields.llama.fi/pools`（Solanaのリキッドステーキングの中央値＝あくまで目安） |
+| TRX 年率 | `api.trongrid.io/wallet/listwitnesses`（投票報酬から自前で計算） |
 
 ### 既知の落とし穴
 
@@ -133,6 +137,8 @@ t        各取得の最終時刻
 - **Solana のステーク分は `getBalance` に含まれない。** 別のステークアカウントにあるため。列挙には `getProgramAccounts` が要るが、キー不要のRPC（publicnode / mainnet-beta / onfinality / drpc）は全部これを塞いでいる。なのでステークアカウントのアドレスを `solAddr` にカンマ区切りで足すか、手入力欄に入れてもらう
 - **CoinGecko の id は推測しない。** NAORIS は `naoris-protocol` ではなく `naoris`。間違っていても `simple/price` はエラーを返さず、そのキーを黙って省くだけなので価格0になって気づきにくい。id を変えるときは `migrate()` の `ALIAS` に旧idを登録して、保存済みの枚数を失わないこと
 - **DefiLlama のプロジェクト名は変わる。** 以前は `stake.link` だったが現在は `stake.link-liquid`。完全一致で絞ると静かに壊れるので、前方一致（`/^stake\.link/i`）で見ること
+- **SOLとTRXのネイティブステーキング年率は、どこも公開APIを出していない。** SOLは DefiLlama にあるSolanaのリキッドステーキング（JITOSOL・MSOL・INF・BSOL）の中央値で代用する。TRXは TronGrid の `listwitnesses` から `((128 + 8) × 28800 × 365) ÷ 上位127SRの得票合計 × 100` で計算する（128＝投票報酬、8＝ブロック報酬、28800＝1日のブロック数）。実際は投票先の還元率ぶん下がるので、画面にもその旨を出している
+- **SOLのステーク分だけは `S.stakedSol` に手入力してもらい、その他コインのSOL枚数に足している。** ステークアカウントを列挙するAPIが使えないため（上の項目）。TRXは `frozenV2` で自動で取れるので手入力欄はない
 
 ---
 
@@ -144,7 +150,7 @@ rpc()          Ethereum RPC（複数エンドポイントを順に試す）
 fetchEth()     ethAddr から ETH残高 + stLINK残高
 fetchBtc()     btcAddr（複数可）から BTC残高を合算
 fetchOthers()  その他コインの残高。チェーンごとに分岐、1つでも失敗したら throw
-fetchApr()     ETH年率と stLINK年率。12時間キャッシュ
+fetchApr()     ETH・stLINK・SOL・TRX の年率。12時間キャッシュ
 refresh()      上記をまとめて実行 → recordToday() → render()
 
 fromRaw(raw, dec)  16進/数値の生残高を小数に（decimals対応）
@@ -157,11 +163,15 @@ ownApr()       自分のstLINK残高の増え方から年率を出す（下記�
 detail(k, sn)  配分タブの行を開いたときの内訳（メイン3銘柄は取得元ごと、その他は銘柄ごと）
 render*()      画面描画（renderTop / renderHome / renderPlan / renderStake / renderHist / renderSet）
 migrate()      古い保存データの移行。起動時とバックアップ読み込み後に呼ぶ
+applyTheme()   S.theme から data-theme と theme-color を決める
+#ptr のブロック  引っ張って更新（touchstart / touchmove / touchend）
 ```
 
-画面は5タブ：配分 `home` / 積立 `plan` / ステーク `stake` / 推移 `hist` / 設定 `set`
+画面は5タブ：Assets `home` / Plan `plan` / Stake `stake` / Trend `hist` / Settings `set`
 
-配分タブの4行はタップで内訳が開く（開閉状態は `openRow`。保存しない）。
+ステークタブは4つ：ETH（`S.stakedEth`・手入力）/ stLINK（`C.bal.stlink`・自動）/ SOL（`S.stakedSol`・手入力）/ TRX（`C.bal.staked.TRX`・自動）
+
+Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。保存しない）。
 金額が長いと右の「目標 ○%」と重なるので、`.row .q` は折り返す指定にしてある（`white-space:normal`）。省略記号にすると金額が読めなくなるので戻さないこと。
 
 ### stLINK の年率（`ownApr()`）
@@ -178,12 +188,17 @@ migrate()      古い保存データの移行。起動時とバックアップ�
 
 ## デザイン方針
 
-- 白基調で上品・高級感。余白を広く、線は細く
+- 上品・エレガント。余白を広く、線は細く、装飾は足さない
 - **金色は使わない**
-- 色は CSS変数で管理する：
-  `--bg` `--paper` `--ink` `--mute` `--line` `--soft` `--btc` `--eth` `--link` `--other` `--ok` `--warn`
-- 見出しは Shippori Mincho、数字は Inter、本文は Noto Sans JP
+- **ライトとダークを切り替えられる。** `S.theme` が `auto`（既定・端末の設定に従う）/ `light` / `dark`。ヘッダーの右から2番目のボタンで切り替える
+  - 色は**全部** `:root` と `html[data-theme=dark]` の CSS変数にある。ここ以外に色を直書きしないこと（JSに色リテラルを書くと片方のテーマで読めなくなる）
+  - 変数：`--bg` `--card` `--paper` `--soft` `--line` `--ink` `--mute` `--faint` `--glass` `--shadow` `--btc` `--eth` `--link` `--other` `--sol` `--trx` `--ok` `--warn`
+  - `<head>` の先頭にある小さなインラインスクリプトが、CSSより前に `data-theme` を付けて初回のちらつきを防いでいる。消さないこと
+  - `applyTheme()` が `<meta name="theme-color">` も書き換える
+- 見出しは Cormorant Garamond、数字は Inter、日本語の本文は Noto Sans JP
+- **画面のラベルは英字・控えめ**（Assets / Plan / Stake / Trend / Settings、カード見出しも Allocation・Monthly Plan など）。説明文と入力欄のラベルは日本語のまま
 - スマホ前提。タップ領域は最低 44〜52px
+- **更新は引っ張って更新（pull to refresh）。** いちばん上で下に引くと `#ptr` のピルが出て、64px 超えて離すと `refresh()` が走る。ヘッダーの更新ボタンはPCと支援技術のために残してある（`#refresh` の `disabled` を二重起動の防止にも使っている）
 
 ---
 
@@ -197,3 +212,4 @@ migrate()      古い保存データの移行。起動時とバックアップ�
 6. localStorage が空の初期状態で、5タブすべてが壊れずに開く
 7. 古い `triad.v1` が残っている状態でも `migrate()` が吸収する
 8. 目標比率と積立ロジック（売らない・1,000円単位・その他は対象外）が変わっていない
+9. **ライトとダークの両方**で見た（色を直書きしていないか）

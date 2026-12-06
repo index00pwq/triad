@@ -7,59 +7,81 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Triad">
-<meta name="theme-color" content="#ffffff">
+<meta name="theme-color" content="#fcfcfd">
 <meta name="robots" content="noindex,nofollow">
+<script>try{var _t=(JSON.parse(localStorage.getItem('triad.v1'))||{}).theme||'auto';var _d=_t==='dark'||(_t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=_d?'dark':'light';document.documentElement.style.background=_d?'#0b0c0f':'#fcfcfd';}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <title>Triad</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@500;600&family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: quiet private-bank statement — calm, exact, generous air
    IDEA: a custodian's account ledger printed on heavy white stock
    PICTURE: a fine double ring — target outside, holdings inside
    COLOUR and TYPE: pure white, near-black ink, three coin hues, no gold; Shippori Mincho titles, Inter figures
    LAYOUT: one phone column, big total on top, ring, rows, bottom tab bar */
-:root{color-scheme:light;--bg:#fff;--paper:#fafafa;--ink:#0e0f12;--mute:#6b6e76;--line:#e8e8ec;--soft:#f3f3f5;
---btc:#cf6f2a;--eth:#7c72cf;--link:#2a55e0;--other:#b9bcc4;--ok:#1f7a4d;--warn:#b4382f}
+/* 色は全部ここ。ライトが既定で、html[data-theme=dark] が上書きする */
+:root{color-scheme:light;
+--bg:#fcfcfd;--card:#fff;--paper:#f6f6f9;--soft:#edeef3;--line:#e4e5ec;
+--ink:#13151a;--mute:#6c7280;--faint:#9aa0ad;
+--glass:rgba(252,252,253,.84);
+--shadow:0 1px 1px rgba(19,21,26,.03),0 10px 28px -16px rgba(19,21,26,.14);
+--btc:#c2682a;--eth:#6d64c6;--link:#2a52d8;--other:#a9aeba;--sol:#2b9487;--trx:#bd3f4b;
+--ok:#1b7a4c;--warn:#b4382f}
+html[data-theme=dark]{color-scheme:dark;
+--bg:#0b0c0f;--card:#111317;--paper:#161920;--soft:#1c2027;--line:#24272f;
+--ink:#edeff4;--mute:#8d93a2;--faint:#6b7280;
+--glass:rgba(11,12,15,.84);
+--shadow:0 1px 1px rgba(0,0,0,.5),0 14px 34px -18px rgba(0,0,0,.8);
+--btc:#dd8b4c;--eth:#9a91ee;--link:#5d86ff;--other:#737a8a;--sol:#3fc6b1;--trx:#ef6f7a;
+--ok:#4cc38a;--warn:#ef6f64}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 .num{font-family:Inter,"Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-height:1.15;letter-spacing:.01em}
+h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weight:600;margin:0;line-height:1.1;letter-spacing:.005em}
 .wrap{max-width:560px;margin:0 auto;padding:0 20px calc(96px + env(safe-area-inset-bottom))}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div class="ptr" id="ptr" aria-hidden="true"><div class="ptr-i"><span class="ptr-d"></span><span id="ptrTxt">引っ張って更新</span></div></div>
 <div class="wrap">
 
 <style>
 .top{display:flex;justify-content:space-between;align-items:center;padding:18px 0 6px}
-.brand{font-family:"Shippori Mincho",serif;font-size:20px;letter-spacing:.18em}
-.iconbtn{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.brand{font-family:"Cormorant Garamond",serif;font-weight:600;font-size:23px;letter-spacing:.3em;text-transform:uppercase}
+.acts{display:flex;gap:8px}
+.iconbtn{width:42px;height:42px;border-radius:50%;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;cursor:pointer;color:var(--mute);transition:color .15s,border-color .15s}
+.iconbtn:active{color:var(--ink);border-color:var(--ink)}
 .iconbtn:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--link);outline-offset:2px}
 .iconbtn.spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
-.hero{padding:10px 0 8px}
-.hero .lab{font-size:13px;color:var(--mute)}
-.hero .total{font-family:Inter,sans-serif;font-weight:500;font-size:clamp(38px,11vw,52px);line-height:1.05;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.hero{padding:16px 0 8px}
+.hero .lab{font:500 10px Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--faint)}
+.hero .total{font-family:Inter,sans-serif;font-weight:500;font-size:clamp(38px,11.5vw,54px);line-height:1.04;letter-spacing:-.028em;font-variant-numeric:tabular-nums;margin-top:6px}
 .hero .sub{font-size:13px;color:var(--mute);margin-top:6px;display:flex;gap:10px;flex-wrap:wrap}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
-.chip{font-size:12px;padding:3px 10px;border-radius:99px;background:var(--soft);color:var(--mute)}
+.chip{font-size:11.5px;padding:3px 11px;border-radius:99px;background:var(--soft);color:var(--mute)}
 .chip.ok::before{content:"● ";color:var(--ok)}.chip.ng::before{content:"● ";color:var(--warn)}
 .notice{margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;font-size:14px;background:var(--paper)}
 .notice button{margin-top:8px}
 </style>
 <header class="top">
   <div class="brand">TRIAD</div>
-  <button class="iconbtn" id="refresh" aria-label="最新の価格と残高を取得">
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>
-  </button>
+  <div class="acts">
+    <button class="iconbtn" id="theme" aria-label="配色を切り替え">
+      <svg width="19" height="19" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.4a8.6 8.6 0 0 1 0 17.2z" fill="currentColor"/></svg>
+    </button>
+    <button class="iconbtn" id="refresh" aria-label="最新の価格と残高を取得">
+      <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg>
+    </button>
+  </div>
 </header>
 <section class="hero">
-  <div class="lab">総資産</div>
+  <div class="lab">Total Assets</div>
   <div class="total" id="total">—</div>
   <div class="sub" id="delta"></div>
   <div class="sub"><span class="num" id="totalUsd"></span><span id="updated">まだ取得していません</span></div>
@@ -69,8 +91,9 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 
 <style>
 .view{display:none;padding-top:8px}.view.on{display:block}
-.card{border:1px solid var(--line);border-radius:20px;padding:20px;margin-top:16px;background:var(--bg)}
-.card h2{font-size:22px}.card .lead{color:var(--mute);font-size:14px;margin:6px 0 0}
+.card{border:1px solid var(--line);border-radius:18px;padding:22px 20px;margin-top:16px;background:var(--card);box-shadow:var(--shadow)}
+.card h2{font-size:26px;letter-spacing:.012em}
+.card .lead{color:var(--mute);font-size:13.5px;line-height:1.75;margin:8px 0 0}
 .ringbox{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;padding:8px 0 4px}
 .ring{width:min(78vw,300px);aspect-ratio:1}
 .rows{margin-top:10px}
@@ -99,7 +122,7 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 <main>
 <section class="view on" id="v-home">
   <div class="card">
-    <h2 id="homeTitle">配分</h2>
+    <h2 id="homeTitle">Allocation</h2>
     <p class="lead" id="homeLead">外側の細い輪が目標、内側の太い輪が今の比率です。行をタップすると、金額の内訳が出ます。</p>
     <div class="ringbox"><svg class="ring" id="ring" viewBox="0 0 300 300" role="img" aria-label="今の配分と目標の配分"></svg></div>
     <div class="legend"><span>目標</span><span class="cur">今</span></div>
@@ -113,7 +136,7 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 .amt span{font-size:20px;color:var(--mute)}
 .step{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
 .btn{min-height:44px;padding:0 18px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 15px "Noto Sans JP",sans-serif;cursor:pointer}
-.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.dark{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .btn.sm{min-height:36px;padding:0 14px;font-size:13px}
 .buy{margin-top:18px}
 .buyrow{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
@@ -125,7 +148,7 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 </style>
 <section class="view" id="v-plan">
   <div class="card">
-    <h2>今月の積立</h2>
+    <h2>Monthly Plan</h2>
     <p class="lead">売らずに、目標より足りないコインに多く回します。その他は自分で管理するので対象外です。</p>
     <div class="amt"><span>¥</span><input id="monthly" inputmode="numeric" class="num" aria-label="今月の積立額（円）"></div>
     <div class="step">
@@ -141,6 +164,7 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 <style>
 .stk{margin-top:16px}
 .stk .head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;flex-wrap:wrap}
+.stk .head .q{white-space:normal;overflow-wrap:anywhere}
 .apr{font:500 34px Inter,sans-serif;font-variant-numeric:tabular-nums;line-height:1}
 .apr small{font-size:16px;color:var(--mute);margin-left:2px}
 .src{font-size:12px;color:var(--mute);margin-top:6px}
@@ -155,7 +179,7 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 </style>
 <section class="view" id="v-stake">
   <div class="card">
-    <h2>ステーキング</h2>
+    <h2>Staking</h2>
     <p class="lead">今の年率のまま複利で持ち続けた場合に、枚数がどう増えるかの目安です。年率は変わります。</p>
   </div>
   <div id="stakes"></div>
@@ -164,8 +188,8 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 <style>
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:3px;margin-top:14px}
 .seg+.seg{margin-left:8px}
-.seg button{min-height:36px;padding:0 16px;border:0;border-radius:99px;background:transparent;font:500 14px "Noto Sans JP",sans-serif;color:var(--mute);cursor:pointer}
-.seg button.on{background:var(--ink);color:#fff}
+.seg button{min-height:34px;padding:0 15px;border:0;border-radius:99px;background:transparent;font:500 11.5px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--mute);cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg)}
 .hfig{position:relative;height:240px;margin-top:12px}.hfig>svg{position:absolute;inset:0;width:100%;height:100%}
 .hlist{margin-top:10px}
 .hrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);font-size:14px}
@@ -175,10 +199,10 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 </style>
 <section class="view" id="v-hist">
   <div class="card">
-    <h2>推移</h2>
+    <h2>Trend</h2>
     <p class="lead">更新するたびに、その日の資産額と比率を自動で記録します。点線は目標です。</p>
-    <div class="seg" role="tablist"><button class="on" data-h="pct">比率</button><button data-h="val">資産額</button></div>
-    <div class="seg" role="tablist"><button data-hd="30">30日</button><button class="on" data-hd="90">90日</button><button data-hd="0">全部</button></div>
+    <div class="seg" role="tablist"><button class="on" data-h="pct">Share</button><button data-h="val">Value</button></div>
+    <div class="seg" role="tablist"><button data-hd="30">30D</button><button class="on" data-hd="90">90D</button><button data-hd="0">All</button></div>
     <div class="hfig"><svg id="hsvg" role="img" aria-label="推移グラフ"></svg></div>
     <div class="legend" id="hleg" style="flex-wrap:wrap"></div>
     <div class="hlist" id="hlist"></div>
@@ -202,7 +226,7 @@ textarea{min-height:96px;font-size:13px}
 </style>
 <section class="view" id="v-set">
   <div class="card">
-    <h2>ウォレット</h2>
+    <h2>Wallets</h2>
     <p class="lead">公開アドレスだけを入れます。シードフレーズや秘密鍵は絶対に入れないでください。入れた分は枚数を自動で取ってきます。空のままなら手入力の分だけで計算します。</p>
     <div class="field"><label for="ethAddr">イーサリアム（ETH・stLINK・AAVE・UNI、同じアドレスでAVAXも）</label><input id="ethAddr" placeholder="0x…" autocomplete="off" spellcheck="false"></div>
     <div class="field"><label for="btcAddr">ビットコイン（複数ならカンマ区切り）</label><input id="btcAddr" placeholder="bc1…" autocomplete="off" spellcheck="false"></div>
@@ -212,9 +236,10 @@ textarea{min-height:96px;font-size:13px}
     <div class="priv">アドレスと枚数はこのスマホの中にだけ保存されます。アプリのコードやURLには入らないので、リンクを見られても中身は空です。ただし、アドレスそのものを知っている人は、ブロックチェーン上で残高を見られます。</div>
   </div>
   <div class="card">
-    <h2>手入力の分</h2>
-    <p class="lead">自動で取れない分を足します。ステーキング中のETHは、Trust Walletのステーキング画面の枚数を入れてください。</p>
+    <h2>Manual Entry</h2>
+    <p class="lead">自動で取れない分を足します。ステーキング中のETHとSOLは、Trust Walletのステーキング画面に出ている枚数を入れてください。TRXのステーク分は自動で取れるので入力は不要です。</p>
     <div class="field"><label for="stakedEth">ステーキング中のETH（Trust Nodes）</label><input id="stakedEth" inputmode="decimal"></div>
+    <div class="field"><label for="stakedSol">ステーキング中のSOL（Trust Wallet）</label><input id="stakedSol" inputmode="decimal"></div>
     <div class="grid2">
       <div class="field"><label for="mBtc">BTC（取引所など）</label><input id="mBtc" inputmode="decimal"></div>
       <div class="field"><label for="mEth">ETH（取引所など）</label><input id="mEth" inputmode="decimal"></div>
@@ -222,12 +247,12 @@ textarea{min-height:96px;font-size:13px}
     </div>
   </div>
   <div class="card">
-    <h2>その他のコイン</h2>
+    <h2>Other Coins</h2>
     <p class="lead">上でアドレスを入れた分は「自動」と出ます。取引所にある分やステーキング中で自動では取れない分は、その下の欄に枚数を入れると<b>足し算</b>されます。積立の計算には入りません。</p>
     <div id="others"></div>
   </div>
   <div class="card">
-    <h2>目標の比率</h2>
+    <h2>Target Mix</h2>
     <div class="grid4">
       <div class="field"><label for="tBtc">BTC %</label><input id="tBtc" inputmode="numeric"></div>
       <div class="field"><label for="tEth">ETH %</label><input id="tEth" inputmode="numeric"></div>
@@ -237,7 +262,7 @@ textarea{min-height:96px;font-size:13px}
     <div class="sum" id="tSum"></div>
   </div>
   <div class="card">
-    <h2>バックアップ</h2>
+    <h2>Backup</h2>
     <p class="lead">機種変更やブラウザのデータ削除に備えて、設定と記録を書き出せます。</p>
     <div class="step"><button class="btn" id="expBtn">書き出す</button><button class="btn" id="copyBtn">コピー</button><button class="btn" id="impBtn">読み込む</button></div>
     <div class="field"><textarea id="backup" aria-label="バックアップのデータ" placeholder="ここに書き出されます。読み込むときは、ここに貼り付けてから「読み込む」を押します。"></textarea></div>
@@ -248,18 +273,26 @@ textarea{min-height:96px;font-size:13px}
 </div>
 
 <style>
-.tabs{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:9}
+.tabs{position:fixed;left:0;right:0;bottom:0;background:var(--glass);backdrop-filter:blur(16px) saturate(1.4);-webkit-backdrop-filter:blur(16px) saturate(1.4);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom));z-index:9}
 .tabs nav{max-width:560px;margin:0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr))}
-.tabs button{min-height:52px;border:0;background:none;color:var(--mute);font:500 11px "Noto Sans JP",sans-serif;display:grid;justify-items:center;gap:2px;cursor:pointer}
+.tabs button{min-height:52px;border:0;background:none;color:var(--faint);font:500 9.5px Inter,sans-serif;letter-spacing:.1em;text-transform:uppercase;display:grid;justify-items:center;gap:4px;cursor:pointer}
 .tabs button svg{width:22px;height:22px}
 .tabs button.on{color:var(--ink)}
+
+/* 引っ張って更新 */
+.ptr{position:fixed;top:0;left:0;right:0;height:0;display:flex;justify-content:center;pointer-events:none;z-index:20;opacity:0;transition:transform .22s cubic-bezier(.2,.8,.2,1),opacity .18s}
+.ptr-i{margin-top:calc(env(safe-area-inset-top) + 10px);display:flex;align-items:center;gap:8px;
+  font:500 11px Inter,"Noto Sans JP",sans-serif;letter-spacing:.04em;color:var(--mute);
+  background:var(--card);border:1px solid var(--line);border-radius:99px;padding:8px 15px;box-shadow:var(--shadow)}
+.ptr-d{width:6px;height:6px;border-radius:50%;background:var(--mute)}
+html{overscroll-behavior-y:contain}
 </style>
 <div class="tabs"><nav>
-  <button class="on" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>配分</button>
-  <button data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4v16M5 11l7-7 7 7"/></svg>積立</button>
-  <button data-v="stake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19c4-1 6-5 8-9s4-6 8-6"/><path d="M4 19h16"/></svg>ステーク</button>
-  <button data-v="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>推移</button>
-  <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>設定</button>
+  <button class="on" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>Assets</button>
+  <button data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4v16M5 11l7-7 7 7"/></svg>Plan</button>
+  <button data-v="stake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19c4-1 6-5 8-9s4-6 8-6"/><path d="M4 19h16"/></svg>Stake</button>
+  <button data-v="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>Trend</button>
+  <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Settings</button>
 </nav></div>
 
 <script>
@@ -285,16 +318,19 @@ const SOL_RPC = 'https://solana-rpc.publicnode.com';
 const TRX_API = 'https://api.trongrid.io/v1/accounts/';
 const LTC_API = 'https://litecoinspace.org/api/address/';
 const KEY = 'triad.v1', CKEY = 'triad.cache.v1';
+const STAKE_KEYS = ['eth', 'link', 'sol', 'trx'];
 const HKEEP = 400;
 
 /* 初期値に実データを入れないこと。アドレスと枚数はこのスマホのlocalStorageにだけ入る */
-const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'', stakedEth:0, manual:{btc:0, eth:0, link:0},
+const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
+  stakedEth:0, stakedSol:0, manual:{btc:0, eth:0, link:0},
   others:OTHER_DEF, target:{btc:30, eth:20, link:40, other:10}, monthly:10000,
-  aprOverride:{eth:null, link:null}, history:[], view:'home', hmode:'pct', hdays:90};
+  aprOverride:{eth:null, link:null, sol:null, trx:null},
+  history:[], view:'home', hmode:'pct', hdays:90, theme:'auto'};
 
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ? Object.assign(structuredClone(d), v) : structuredClone(d); } catch(e) { return structuredClone(d); } };
 const S = load(KEY, DEF);
-const C = load(CKEY, {prices:{}, bal:{eth:0, stlink:0, btc:0, other:{}}, apr:{eth:null, link:null, src:{}}, t:{}});
+const C = load(CKEY, {prices:{}, bal:{eth:0, stlink:0, btc:0, other:{}, staked:{}}, apr:{eth:null, link:null, sol:null, trx:null, src:{}}, t:{}});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 const saveC = () => { try { localStorage.setItem(CKEY, JSON.stringify(C)); } catch(e) {} };
 
@@ -326,6 +362,12 @@ function migrate() {
   if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
   ['ethAddr', 'btcAddr', 'solAddr', 'trxAddr', 'ltcAddr'].forEach(k => { if (typeof S[k] !== 'string') S[k] = ''; });
   if (S.hdays == null) S.hdays = 90;
+  if (!C.bal.staked || typeof C.bal.staked !== 'object') C.bal.staked = {};
+  if (!C.apr || typeof C.apr !== 'object') C.apr = {src:{}};
+  if (!C.apr.src || typeof C.apr.src !== 'object') C.apr.src = {};
+  if (!S.aprOverride || typeof S.aprOverride !== 'object') S.aprOverride = {};
+  STAKE_KEYS.forEach(k => { if (!(k in S.aprOverride)) S.aprOverride[k] = null; });
+  if (['auto', 'light', 'dark'].indexOf(S.theme) < 0) S.theme = 'auto';
 }
 migrate(); save();
 
@@ -400,7 +442,7 @@ async function fetchBtc() {
   C.bal.btc = sum; C.t.btc = Date.now();
 }
 async function fetchApr() {
-  if (C.t.apr && Date.now() - C.t.apr < 12 * 3600e3 && C.apr.eth && C.apr.link) return 'fresh';
+  if (C.t.apr && Date.now() - C.t.apr < 12 * 3600e3 && C.apr.eth && C.apr.link && C.apr.sol && C.apr.trx) return 'fresh';
   let got = 0;
   try {
     const j = await getJSON('https://eth-api.lido.fi/v1/protocol/steth/apr/sma');
@@ -416,6 +458,24 @@ async function fetchApr() {
       const lp = pools.find(p => p.project === 'lido' && p.symbol === 'STETH');
       if (lp && lp.apy > 0) { C.apr.eth = lp.apy; C.apr.src.eth = 'DefiLlama（Lido）'; got++; }
     }
+    /* Solanaのネイティブステーキングには公開APIがないので、
+       規模の大きいリキッドステーキングの中央値を目安として使う */
+    const ls = pools.filter(p => p.chain === 'Solana' && (p.tvlUsd || 0) > 2e7 && p.apy > 0 &&
+      /^(jito|marinade|sanctum|blazestake|jpool)/i.test(p.project || '') &&
+      /^(JITOSOL|MSOL|INF|BSOL|JSOL)$/i.test(p.symbol || '')).map(p => p.apy).sort((a, b) => a - b);
+    if (ls.length) {
+      const mid = ls.length % 2 ? ls[(ls.length - 1) / 2] : (ls[ls.length / 2 - 1] + ls[ls.length / 2]) / 2;
+      C.apr.sol = mid; C.apr.src.sol = 'DefiLlama（Solanaのリキッドステーキング' + ls.length + '件の中央値）'; got++;
+    }
+  } catch(e) {}
+  try {
+    /* TRONはネットワーク全体の投票報酬から計算する。1ブロック3秒＝1日28,800ブロックで、
+       投票報酬128TRX＋ブロック報酬8TRX が上位127スーパーレプリゼンタティブの得票に比例して配られる */
+    const j = await getJSON('https://api.trongrid.io/wallet/listwitnesses', {}, 15000);
+    const votes = (j.witnesses || []).map(w => +w.voteCount || 0).sort((a, b) => b - a).slice(0, 127);
+    const total = votes.reduce((s, v) => s + v, 0);
+    const apr = total > 0 ? (136 * 28800 * 365) / total * 100 : 0;
+    if (apr > 0 && apr < 50) { C.apr.trx = apr; C.apr.src.trx = 'TRONの投票報酬から計算（投票先の還元率ぶん下がります）'; got++; }
   } catch(e) {}
   if (!got) throw new Error('apr');
   C.t.apr = Date.now();
@@ -426,7 +486,7 @@ async function fetchOthers() {
   if (!C.bal.other) C.bal.other = {};
   const post = (u, body) => getJSON(u, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
   const res = await Promise.allSettled(targets.map(async o => {
-    let sum = 0;
+    let sum = 0, staked = 0;
     for (const a of oAddrs(o)) {
       if (o.chain === 'erc20') {
         sum += fromRaw(await rpc('eth_call', [{to:o.contract, data:balData(a)}, 'latest']), o.dec || 18);
@@ -443,6 +503,7 @@ async function fetchOthers() {
         if (!Array.isArray(j.data)) throw new Error('TRX');
         const d = j.data[0] || {};
         const frozen = (Array.isArray(d.frozenV2) ? d.frozenV2 : []).reduce((s, f) => s + (+(f && f.amount) || 0), 0);
+        staked += fromRaw(frozen, 6);
         sum += fromRaw((+d.balance || 0) + frozen, 6);
       } else if (o.chain === 'ltc') {
         const j = await getJSON(LTC_API + encodeURIComponent(a));
@@ -452,6 +513,7 @@ async function fetchOthers() {
       }
     }
     C.bal.other[o.sym] = sum;
+    if (o.chain === 'trx') C.bal.staked.TRX = staked;
   }));
   C.t.other = Date.now();
   const bad = targets.filter((o, i) => res[i].status === 'rejected').map(o => o.sym);
@@ -484,14 +546,16 @@ function snapshot() {
     const hasAuto = isAuto(o);
     const autoQ = hasAuto && C.bal.other && C.bal.other[o.sym] != null ? C.bal.other[o.sym] : 0;
     const manQ = num(o.q);
-    const q = autoQ + manQ;
-    return {...o, q, autoQ, manQ, hasAuto, p, vAuto:autoQ * p, vMan:manQ * p, v:q * p};
+    const stkQ = o.id === 'solana' ? num(S.stakedSol) : 0;
+    const q = autoQ + manQ + stkQ;
+    return {...o, q, autoQ, manQ, stkQ, hasAuto, p, vAuto:autoQ * p, vMan:manQ * p, vStk:stkQ * p, v:q * p};
   });
   v.other = others.reduce((s, o) => s + o.v, 0);
   const total = v.btc + v.eth + v.link + v.other;
   const usdTotal = (P.bitcoin && P.bitcoin.usd) ? total * P.bitcoin.usd / P.bitcoin.jpy : 0;
   const r = {}; for (const k in v) r[k] = total ? v[k] / total : 0;
-  return {q, v, r, total, usdTotal, others, px:{btc:px('bitcoin'), eth:px('ethereum'), link:px('chainlink')}};
+  return {q, v, r, total, usdTotal, others,
+    px:{btc:px('bitcoin'), eth:px('ethereum'), link:px('chainlink'), sol:px('solana'), trx:px('tron')}};
 }
 function plan(sn, amount) {
   const A = Math.max(0, Math.floor(num(amount) / 1000) * 1000);
@@ -552,7 +616,8 @@ function dayChange(sn) {
 
 /* ---------- rendering ---------- */
 const COL = {btc:'var(--btc)', eth:'var(--eth)', link:'var(--link)', other:'var(--other)'};
-const LBL = {btc:'BTC', eth:'ETH', link:'LINK', other:'その他'};
+const SCOL = {eth:'var(--eth)', link:'var(--link)', sol:'var(--sol)', trx:'var(--trx)'};
+const LBL = {btc:'BTC', eth:'ETH', link:'LINK', other:'Other'};
 const KEYS = ['btc', 'eth', 'link', 'other'];
 
 function arcs(cx, r, w, fr, cls) {
@@ -571,7 +636,11 @@ function detail(k, sn) {
     lines = [];
     sn.others.slice().sort((a, b) => b.v - a.v).forEach(o => {
       const d = o.q >= 1000 ? 2 : 6;
-      if (o.autoQ > 0) lines.push({n:o.sym + '（ウォレット）', q:o.autoQ, u:o.sym, v:o.vAuto, d});
+      /* TRXは自動取得した中にステーク中（凍結）の分が混ざっているので分けて見せる */
+      const frz = o.sym === 'TRX' && C.bal.staked && C.bal.staked.TRX > 0 ? Math.min(C.bal.staked.TRX, o.autoQ) : 0;
+      if (o.autoQ - frz > 0) lines.push({n:o.sym + '（ウォレット）', q:o.autoQ - frz, u:o.sym, v:(o.autoQ - frz) * o.p, d});
+      if (frz > 0) lines.push({n:o.sym + '（ステーキング中）', q:frz, u:o.sym, v:frz * o.p, d});
+      if (o.stkQ > 0) lines.push({n:o.sym + '（ステーキング中）', q:o.stkQ, u:o.sym, v:o.vStk, d});
       if (o.manQ > 0) lines.push({n:o.sym + '（手入力の分）', q:o.manQ, u:o.sym, v:o.vMan, d});
     });
   } else {
@@ -655,8 +724,10 @@ function lineChart(svg, series, opt) {
 }
 function renderStake(sn) {
   const items = [
-    {k:'eth', sym:'ETH', amt:num(S.stakedEth), px:sn.px.eth, note:'Trust Nodesでステーキング中の分'},
-    {k:'link', sym:'stLINK', amt:C.bal.stlink, px:sn.px.link, note:'stake.linkで受け取ったstLINK'}
+    {k:'eth', sym:'ETH', unit:'ETH', earn:'ETH', amt:num(S.stakedEth), px:sn.px.eth, dq:5, dk:3, dy:4, note:'Trust Nodesでステーキング中'},
+    {k:'link', sym:'stLINK', unit:'stLINK', earn:'LINK', amt:C.bal.stlink, px:sn.px.link, dq:2, dk:1, dy:1, note:'stake.linkで受け取ったstLINK'},
+    {k:'sol', sym:'SOL', unit:'SOL', earn:'SOL', amt:num(S.stakedSol), px:sn.px.sol, dq:4, dk:2, dy:2, note:'Trust Walletでステーキング中（手入力）'},
+    {k:'trx', sym:'TRX', unit:'TRX', earn:'TRX', amt:(C.bal.staked && C.bal.staked.TRX) || 0, px:sn.px.trx, dq:2, dk:0, dy:0, note:'Trust Walletでステーキング中（凍結分・自動）'}
   ];
   $('stakes').innerHTML = items.map(it => {
     const auto = C.apr[it.k], ov = S.aprOverride[it.k], own = it.k === 'link' ? ownApr() : null;
@@ -665,18 +736,19 @@ function renderStake(sn) {
       : own ? '自分のstLINK残高の増え方（' + own.days + '日間の実績）'
       : (auto ? C.apr.src[it.k] + (it.k === 'link' ? '（自分の実績が7日分たまると自動で切り替わります）' : '') : '取得できていません。下に入れると計算します');
     const yrs = [1, 5, 10, 20];
-    const kv = apr ? yrs.map(y => { const a = it.amt * Math.pow(1 + apr / 100, y); return `<div><div class="k">${y}年後</div><div class="v">${qty(a, it.k === 'eth' ? 3 : 1)}</div><div class="y">+${qty(a - it.amt, it.k === 'eth' ? 4 : 1)}</div></div>`; }).join('') : '';
-    return `<div class="card stk"><div class="head"><div><h3>${it.sym}</h3><div class="q num" style="font-size:13px;color:var(--mute)">${qty(it.amt, it.k === 'eth' ? 5 : 2)} ${it.k === 'eth' ? 'ETH' : 'stLINK'} · ${esc(it.note)}</div></div>
+    const kv = apr ? yrs.map(y => { const a = it.amt * Math.pow(1 + apr / 100, y); return `<div><div class="k">${y}年後</div><div class="v">${qty(a, it.dk)}</div><div class="y">+${qty(a - it.amt, it.dy)}</div></div>`; }).join('') : '';
+    return `<div class="card stk"><div class="head"><div><h3>${esc(it.sym)}</h3><div class="q num" style="font-size:13px;color:var(--mute)">${qty(it.amt, it.dq)} ${esc(it.unit)} · ${esc(it.note)}</div></div>
       <div style="text-align:right"><div class="apr">${apr ? apr.toFixed(2) : '—'}<small>%</small></div><div class="q" style="font-size:12px;color:var(--mute)">年率</div></div></div>
       <div class="src">出典：${esc(src)}${it.k === 'eth' && !ov ? '。Trust Nodesの年率は公開されていないので、近い値で代用しています' : ''}</div>
-      ${apr && it.amt ? `<div class="kv num">${kv}</div><div class="q num" style="font-size:13px;color:var(--mute);margin-top:10px">1年で約 ${qty(it.amt * apr / 100, it.k === 'eth' ? 5 : 2)} ${it.k === 'eth' ? 'ETH' : 'LINK'} 増える（今の価格で ${yen(it.amt * apr / 100 * it.px)}）</div><div class="fig"><svg id="sf-${it.k}" role="img" aria-label="${it.sym}の枚数の増え方"></svg></div>` : '<p class="empty">枚数と年率がそろうとグラフが出ます。</p>'}
+      ${apr && it.amt ? `<div class="kv num">${kv}</div><div class="q num" style="font-size:13px;color:var(--mute);margin-top:10px">1年で約 ${qty(it.amt * apr / 100, it.dq)} ${esc(it.earn)} 増える（今の価格で ${yen(it.amt * apr / 100 * it.px)}）</div><div class="fig"><svg id="sf-${it.k}" role="img" aria-label="${esc(it.sym)}の枚数の増え方"></svg></div>` : '<p class="empty">枚数と年率がそろうとグラフが出ます。</p>'}
       <div class="ovr"><label for="ov-${it.k}">年率を自分で入れる</label><input id="ov-${it.k}" data-ov="${it.k}" inputmode="decimal" placeholder="自動" value="${ov != null ? esc(ov) : ''}">%</div></div>`;
   }).join('');
   items.forEach(it => {
     const el = $('sf-' + it.k); if (!el) return;
-    const ov = S.aprOverride[it.k], apr = ov != null && ov !== '' ? num(ov) : C.apr[it.k];
+    const ov = S.aprOverride[it.k], own = it.k === 'link' ? ownApr() : null;
+    const apr = ov != null && ov !== '' ? num(ov) : (own ? own.apr : C.apr[it.k]);
     const xs = [], ys = []; for (let y = 0; y <= 20; y++) { xs.push(y ? y + '年' : '今'); ys.push(it.amt * Math.pow(1 + apr / 100, y)); }
-    lineChart(el, [{y:ys, c:COL[it.k], fill:true}], {x:xs, fy:v => qty(v, it.k === 'eth' ? 2 : 0), min:it.amt * .98});
+    lineChart(el, [{y:ys, c:SCOL[it.k], fill:true}], {x:xs, fy:v => qty(v, it.dk), min:it.amt * .98});
   });
 }
 function renderHist() {
@@ -703,6 +775,7 @@ function renderSet() {
   const set = (id, v) => { const e = $(id); if (document.activeElement !== e) e.value = v; };
   set('ethAddr', S.ethAddr); set('btcAddr', S.btcAddr); set('stakedEth', S.stakedEth);
   set('solAddr', S.solAddr); set('trxAddr', S.trxAddr); set('ltcAddr', S.ltcAddr);
+  set('stakedSol', S.stakedSol);
   set('mBtc', S.manual.btc); set('mEth', S.manual.eth); set('mLink', S.manual.link);
   set('tBtc', S.target.btc); set('tEth', S.target.eth); set('tLink', S.target.link); set('tOther', S.target.other);
   const sum = S.target.btc + S.target.eth + S.target.link + S.target.other;
@@ -770,6 +843,7 @@ bind('solAddr', v => S.solAddr = v, true);
 bind('trxAddr', v => S.trxAddr = v, true);
 bind('ltcAddr', v => S.ltcAddr = v, true);
 bind('stakedEth', v => S.stakedEth = num(v));
+bind('stakedSol', v => S.stakedSol = num(v));
 bind('mBtc', v => S.manual.btc = num(v));
 bind('mEth', v => S.manual.eth = num(v));
 bind('mLink', v => S.manual.link = num(v));
@@ -793,6 +867,52 @@ $('impBtn').addEventListener('click', () => {
     $('bkMsg').textContent = '読み込みました。'; refresh();
   } catch(e) { $('bkMsg').textContent = '読み込めませんでした。書き出した文字をそのまま貼り付けてください。'; }
 });
+
+/* ---------- 配色の切り替え ---------- */
+function applyTheme() {
+  const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) m.content = dark ? '#0b0c0f' : '#fcfcfd';
+  $('theme').setAttribute('aria-label', dark ? 'ライトに切り替え' : 'ダークに切り替え');
+  return dark;
+}
+$('theme').addEventListener('click', () => {
+  S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+  save(); applyTheme(); render();
+});
+try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.theme === 'auto') applyTheme(); }); } catch(e) {}
+applyTheme();
+
+/* ---------- 引っ張って更新 ---------- */
+{
+  const el = $('ptr'), txt = $('ptrTxt'), TRIG = 64, MAX = 96;
+  let y0 = 0, on = false, v = 0;
+  const put = p => { el.style.transform = 'translateY(' + p + 'px)'; el.style.opacity = Math.min(1, p / 36); };
+  const reset = () => { on = false; v = 0; put(0); };
+  addEventListener('touchstart', e => {
+    if (e.touches.length !== 1 || window.scrollY > 0 || $('refresh').disabled) { on = false; return; }
+    y0 = e.touches[0].clientY; on = true; v = 0;
+  }, {passive:true});
+  addEventListener('touchmove', e => {
+    if (!on) return;
+    const d = e.touches[0].clientY - y0;
+    if (d <= 0 || window.scrollY > 0) { reset(); return; }
+    v = Math.min(MAX, d * 0.5);
+    put(v);
+    txt.textContent = v >= TRIG ? '離して更新' : '引っ張って更新';
+    if (e.cancelable) e.preventDefault();
+  }, {passive:false});
+  const go = () => {
+    if (!on) return;
+    const fire = v >= TRIG;
+    on = false;
+    if (fire) { txt.textContent = '更新中…'; put(40); refresh().then(reset, reset); }
+    else reset();
+  };
+  addEventListener('touchend', go, {passive:true});
+  addEventListener('touchcancel', go, {passive:true});
+}
 
 show(S.view || 'home');
 refresh();
