@@ -74,10 +74,19 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 .ringbox{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;padding:8px 0 4px}
 .ring{width:min(78vw,300px);aspect-ratio:1}
 .rows{margin-top:10px}
-.row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.row{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:14px 0;border-top:1px solid var(--line);cursor:pointer}
+.row:focus-visible{outline:2px solid var(--link);outline-offset:2px;border-radius:8px}
+.chev{font-size:10px;color:var(--mute);margin-left:7px;vertical-align:1px}
+.det{grid-column:1/4;margin-top:14px;padding-left:13px;border-left:2px solid var(--line);display:grid;gap:11px}
+.det .dl{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.det .n{font-size:14px}
+.det .dq{font-size:12px;color:var(--mute);margin-top:2px}
+.det .v{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.det .tot{border-top:1px solid var(--line);padding-top:10px;font-weight:500}
 .row:first-child{border-top:0}
 .dot{width:10px;height:10px;border-radius:50%}
-.row .nm{font-weight:500}.row .q{font-size:13px;color:var(--mute)}
+.row .nm{font-weight:500}
+.row .q{font-size:13px;color:var(--mute);white-space:normal;overflow-wrap:anywhere}
 .row .r{text-align:right}.row .pct{font-size:20px;font-family:Inter,sans-serif;font-weight:500;font-variant-numeric:tabular-nums}
 .row .gap{font-size:12px;color:var(--mute)}
 .bar{grid-column:2/4;height:6px;background:var(--soft);border-radius:6px;position:relative;overflow:visible}
@@ -91,7 +100,7 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 <section class="view on" id="v-home">
   <div class="card">
     <h2 id="homeTitle">配分</h2>
-    <p class="lead" id="homeLead">外側の細い輪が目標、内側の太い輪が今の比率です。</p>
+    <p class="lead" id="homeLead">外側の細い輪が目標、内側の太い輪が今の比率です。行をタップすると、金額の内訳が出ます。</p>
     <div class="ringbox"><svg class="ring" id="ring" viewBox="0 0 300 300" role="img" aria-label="今の配分と目標の配分"></svg></div>
     <div class="legend"><span>目標</span><span class="cur">今</span></div>
     <div class="rows" id="rows"></div>
@@ -109,7 +118,7 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 .buy{margin-top:18px}
 .buyrow{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
 .buyrow .yen{font:500 22px Inter,sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
-.buyrow .q{font-size:13px;color:var(--mute);grid-column:2/4}
+.buyrow .q{font-size:13px;color:var(--mute);grid-column:2/4;white-space:normal;overflow-wrap:anywhere}
 .after{margin-top:14px;font-size:13px;color:var(--mute)}
 .after .stack{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:8px 0 6px}
 .note{font-size:12px;color:var(--mute);margin-top:12px}
@@ -542,6 +551,29 @@ function arcs(cx, r, w, fr, cls) {
   });
   return s;
 }
+const openRow = new Set();
+function detail(k, sn) {
+  let lines;
+  if (k === 'other') {
+    lines = sn.others.slice().sort((a, b) => b.v - a.v).map(o => ({
+      n:o.sym + (o.auto ? '' : '（手入力）'), q:o.q, u:o.sym, v:o.v, d:o.q >= 1000 ? 2 : 6
+    }));
+  } else {
+    const src = {
+      btc:  [['ウォレット', C.bal.btc], ['手入力の分', num(S.manual.btc)]],
+      eth:  [['ウォレット', C.bal.eth], ['ステーキング中', num(S.stakedEth)], ['手入力の分', num(S.manual.eth)]],
+      link: [['stLINK（ウォレット）', C.bal.stlink], ['手入力の分', num(S.manual.link)]]
+    }[k];
+    lines = src.map(([n, q]) => ({n, q, u:LBL[k], v:q * sn.px[k], d:k === 'link' ? 2 : 6}));
+  }
+  lines = lines.filter(l => l.q > 0);
+  if (!lines.length) return '<div class="det"><div class="dl"><span class="n" style="color:var(--mute)">まだ入っていません。設定でアドレスか枚数を入れてください。</span></div></div>';
+  const row = (l, cls) => `<div class="dl ${cls || ''}"><div><div class="n">${esc(l.n)}</div>` +
+    (l.q != null ? `<div class="dq num">${esc(qty(l.q, l.d))} ${esc(l.u)}　総資産の ${sn.total ? (l.v / sn.total * 100).toFixed(1) : '0.0'}%</div>` : '') +
+    `</div><div class="v num">${yen(l.v)}</div></div>`;
+  return '<div class="det">' + lines.map(l => row(l)).join('') +
+    (lines.length > 1 ? row({n:LBL[k] + ' 合計', q:null, v:sn.v[k]}, 'tot') : '') + '</div>';
+}
 function renderHome(sn) {
   const T = {}; KEYS.forEach(k => T[k] = S.target[k] / 100);
   const has = sn.total > 0;
@@ -555,11 +587,14 @@ function renderHome(sn) {
     `<text x="150" y="194" text-anchor="middle" font-size="14" fill="var(--mute)" font-family="Inter">${has ? (worst.g * 100).toFixed(1) + ' pt' : ''}</text>`;
   $('rows').innerHTML = KEYS.map(k => {
     const g = (sn.r[k] - T[k]) * 100;
-    const sub = k === 'other' ? S.others.length + '銘柄' : qty(sn.q[k], k === 'link' ? 2 : 6) + ' ' + LBL[k];
-    return `<div class="row"><span class="dot" style="background:${COL[k]}"></span>
-      <div><div class="nm">${LBL[k]}</div><div class="q num">${esc(sub)} · ${yen(sn.v[k])}</div></div>
+    const n = k === 'other' ? sn.others.filter(o => o.q > 0).length : 0;
+    const sub = k === 'other' ? (n ? n + '銘柄' : '0銘柄') : qty(sn.q[k], k === 'link' ? 2 : 6) + ' ' + LBL[k];
+    const op = openRow.has(k);
+    return `<div class="row" data-row="${k}" role="button" tabindex="0" aria-expanded="${op}" aria-label="${LBL[k]}の内訳を${op ? '閉じる' : '開く'}"><span class="dot" style="background:${COL[k]}"></span>
+      <div><div class="nm">${LBL[k]}<span class="chev">${op ? '▲' : '▼'}</span></div><div class="q num">${esc(sub)} · ${yen(sn.v[k])}</div></div>
       <div class="r"><div class="pct">${pct(sn.r[k])}</div><div class="gap num">目標 ${S.target[k]}%　${g >= 0 ? '+' : ''}${g.toFixed(1)}pt</div></div>
-      <div class="bar"><i style="width:${Math.min(100, sn.r[k] * 100)}%;background:${COL[k]}"></i><b style="left:calc(${Math.min(100, T[k] * 100)}% - 1px)"></b></div></div>`;
+      <div class="bar"><i style="width:${Math.min(100, sn.r[k] * 100)}%;background:${COL[k]}"></i><b style="left:calc(${Math.min(100, T[k] * 100)}% - 1px)"></b></div>
+      ${op ? detail(k, sn) : ''}</div>`;
   }).join('');
 }
 function renderPlan(sn) {
@@ -698,9 +733,15 @@ document.addEventListener('click', e => {
     if (d.dataset.armed) { S.history = S.history.filter(h => h.d !== d.dataset.del); save(); renderHist(); }
     else { d.dataset.armed = 1; d.textContent = 'もう一度押すと削除'; setTimeout(() => { if (d.isConnected) { delete d.dataset.armed; d.textContent = '削除'; } }, 3000); }
   }
+  const rw = e.target.closest('[data-row]');
+  if (rw) { const k = rw.dataset.row; openRow.has(k) ? openRow.delete(k) : openRow.add(k); if (window._sn) renderHome(window._sn); }
   const h = e.target.closest('[data-h]'); if (h) { S.hmode = h.dataset.h; save(); renderHist(); }
   const hd = e.target.closest('[data-hd]'); if (hd) { S.hdays = +hd.dataset.hd; save(); renderHist(); }
   const a = e.target.closest('[data-amt]'); if (a) { S.monthly = Math.max(0, num(S.monthly) + num(a.dataset.amt)); save(); renderPlan(window._sn); }
+});
+document.addEventListener('keydown', e => {
+  const rw = e.target.closest && e.target.closest('[data-row]');
+  if (rw && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rw.click(); }
 });
 $('refresh').addEventListener('click', refresh);
 $('monthly').addEventListener('input', e => { S.monthly = num(e.target.value); save(); renderPlan(window._sn); });

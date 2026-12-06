@@ -150,11 +150,15 @@ plan()         積立の振り分け計算
 recordToday()  その日の記録を upsert
 dayChange()    前日比
 ownApr()       自分のstLINK残高の増え方から年率を出す（下記）
+detail(k, sn)  配分タブの行を開いたときの内訳（メイン3銘柄は取得元ごと、その他は銘柄ごと）
 render*()      画面描画（renderTop / renderHome / renderPlan / renderStake / renderHist / renderSet）
 migrate()      古い保存データの移行。起動時とバックアップ読み込み後に呼ぶ
 ```
 
 画面は5タブ：配分 `home` / 積立 `plan` / ステーク `stake` / 推移 `hist` / 設定 `set`
+
+配分タブの4行はタップで内訳が開く（開閉状態は `openRow`。保存しない）。
+金額が長いと右の「目標 ○%」と重なるので、`.row .q` は折り返す指定にしてある（`white-space:normal`）。省略記号にすると金額が読めなくなるので戻さないこと。
 
 ### stLINK の年率（`ownApr()`）
 
