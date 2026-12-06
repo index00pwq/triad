@@ -192,7 +192,8 @@ input,textarea{font:16px Inter,"Noto Sans JP",sans-serif;color:var(--ink);backgr
 textarea{min-height:96px;font-size:13px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
-.orow{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;align-items:center;margin-top:8px}
+.orow{display:grid;grid-template-columns:5.5em minmax(0,1fr);gap:10px;align-items:center;margin-top:10px}
+.ostack{display:grid;gap:6px}
 .orow span{font-weight:500}
 .sum{font-size:13px;margin-top:8px}
 .priv{font-size:13px;color:var(--mute);background:var(--paper);border-radius:14px;padding:12px 14px;margin-top:14px}
@@ -205,9 +206,9 @@ textarea{min-height:96px;font-size:13px}
     <p class="lead">公開アドレスだけを入れます。シードフレーズや秘密鍵は絶対に入れないでください。入れた分は枚数を自動で取ってきます。空のままなら手入力の分だけで計算します。</p>
     <div class="field"><label for="ethAddr">イーサリアム（ETH・stLINK・AAVE・UNI、同じアドレスでAVAXも）</label><input id="ethAddr" placeholder="0x…" autocomplete="off" spellcheck="false"></div>
     <div class="field"><label for="btcAddr">ビットコイン（複数ならカンマ区切り）</label><input id="btcAddr" placeholder="bc1…" autocomplete="off" spellcheck="false"></div>
-    <div class="field"><label for="solAddr">ソラナ（SOL）</label><input id="solAddr" placeholder="英数字32〜44文字" autocomplete="off" spellcheck="false"></div>
-    <div class="field"><label for="trxAddr">トロン（TRX・ステーク中の分も合算します）</label><input id="trxAddr" placeholder="T…" autocomplete="off" spellcheck="false"></div>
-    <div class="field"><label for="ltcAddr">ライトコイン（LTC）</label><input id="ltcAddr" placeholder="ltc1… または L…" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="solAddr">ソラナ（SOL・ステーク用のアカウントもカンマ区切りで足せます）</label><input id="solAddr" placeholder="英数字32〜44文字" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="trxAddr">トロン（TRX・ステーク中の分も合算。複数ならカンマ区切り）</label><input id="trxAddr" placeholder="T…" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="ltcAddr">ライトコイン（LTC・複数ならカンマ区切り）</label><input id="ltcAddr" placeholder="ltc1… または L…" autocomplete="off" spellcheck="false"></div>
     <div class="priv">アドレスと枚数はこのスマホの中にだけ保存されます。アプリのコードやURLには入らないので、リンクを見られても中身は空です。ただし、アドレスそのものを知っている人は、ブロックチェーン上で残高を見られます。</div>
   </div>
   <div class="card">
@@ -222,7 +223,7 @@ textarea{min-height:96px;font-size:13px}
   </div>
   <div class="card">
     <h2>その他のコイン</h2>
-    <p class="lead">上でアドレスを入れた分は「自動」と出ます。取引所にある分やNAORISは、ここに枚数を入れてください。積立の計算には入りません。</p>
+    <p class="lead">上でアドレスを入れた分は「自動」と出ます。取引所にある分やステーキング中で自動では取れない分は、その下の欄に枚数を入れると<b>足し算</b>されます。積立の計算には入りません。</p>
     <div id="others"></div>
   </div>
   <div class="card">
@@ -275,7 +276,7 @@ const OTHER_DEF = [
   {id:'litecoin', sym:'LTC', q:0, chain:'ltc'},
   {id:'uniswap', sym:'UNI', q:0, chain:'erc20', contract:'0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984', dec:18},
   {id:'avalanche-2', sym:'AVAX', q:0, chain:'avax'},
-  {id:'naoris-protocol', sym:'NAORIS', q:0, chain:null}
+  {id:'naoris', sym:'NAORIS', q:0, chain:null}
 ];
 const STLINK = '0xb8b295df2cd735b15be5eb419517aa626fc43cd5';
 const RPCS = ['https://ethereum-rpc.publicnode.com','https://eth.llamarpc.com','https://rpc.ankr.com/eth'];
@@ -314,7 +315,9 @@ const dayLabel = s => String(s).slice(5).replace('-', '/');
 function migrate() {
   if (!C.bal || typeof C.bal !== 'object') C.bal = {eth:0, stlink:0, btc:0, other:{}};
   if (!C.bal.other || typeof C.bal.other !== 'object') C.bal.other = {};
-  const byId = {}; (Array.isArray(S.others) ? S.others : []).forEach(o => { if (o && o.id) byId[o.id] = o; });
+  /* CoinGecko の id が変わった銘柄。保存済みの枚数を失わないよう読み替える */
+  const ALIAS = {'naoris-protocol':'naoris'};
+  const byId = {}; (Array.isArray(S.others) ? S.others : []).forEach(o => { if (o && o.id) byId[ALIAS[o.id] || o.id] = o; });
   S.others = OTHER_DEF.map(d => ({...d, q:byId[d.id] ? num(byId[d.id].q) : 0}));
   S.history = (Array.isArray(S.history) ? S.history : [])
     .map(h => h && h.d ? h : (h && h.m ? {...h, d:h.m + '-01'} : null))
@@ -364,12 +367,16 @@ const VALID = {
   trx:   a => /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a),
   ltc:   a => /^(ltc1[a-z0-9]{25,}|[LM3][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(a)
 };
-const oAddr = o => {
-  if (!o || !o.chain) return '';
-  if (o.chain === 'erc20' || o.chain === 'avax') return String(S.ethAddr || '').trim();
-  return String(S[o.chain + 'Addr'] || '').trim();
+const oAddrs = o => {
+  if (!o || !o.chain || !VALID[o.chain]) return [];
+  if (o.chain === 'erc20' || o.chain === 'avax') {
+    const a = String(S.ethAddr || '').trim();
+    return VALID[o.chain](a) ? [a] : [];
+  }
+  /* SOL・TRX・LTC はカンマ区切りで複数入れられる（ソラナのステーク用アカウントなど） */
+  return String(S[o.chain + 'Addr'] || '').split(/[,，\s]+/).map(x => x.trim()).filter(a => a && VALID[o.chain](a));
 };
-const isAuto = o => !!(o && o.chain && VALID[o.chain] && VALID[o.chain](oAddr(o)));
+const isAuto = o => oAddrs(o).length > 0;
 async function fetchEth() {
   const a = S.ethAddr.trim();
   if (!/^0x[0-9a-fA-F]{40}$/.test(a)) { C.bal.eth = 0; C.bal.stlink = 0; return 'skip'; }
@@ -419,29 +426,32 @@ async function fetchOthers() {
   if (!C.bal.other) C.bal.other = {};
   const post = (u, body) => getJSON(u, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
   const res = await Promise.allSettled(targets.map(async o => {
-    const a = oAddr(o);
-    if (o.chain === 'erc20') {
-      C.bal.other[o.sym] = fromRaw(await rpc('eth_call', [{to:o.contract, data:balData(a)}, 'latest']), o.dec || 18);
-    } else if (o.chain === 'avax') {
-      const j = await post(AVAX_RPC, {jsonrpc:'2.0', id:1, method:'eth_getBalance', params:[a, 'latest']});
-      if (typeof j.result !== 'string') throw new Error('AVAX');
-      C.bal.other[o.sym] = fromRaw(j.result, 18);
-    } else if (o.chain === 'sol') {
-      const j = await post(SOL_RPC, {jsonrpc:'2.0', id:1, method:'getBalance', params:[a]});
-      if (!j.result || typeof j.result.value !== 'number') throw new Error('SOL');
-      C.bal.other[o.sym] = fromRaw(j.result.value, 9);
-    } else if (o.chain === 'trx') {
-      const j = await getJSON(TRX_API + encodeURIComponent(a));
-      if (!Array.isArray(j.data)) throw new Error('TRX');
-      const d = j.data[0] || {};
-      const frozen = (Array.isArray(d.frozenV2) ? d.frozenV2 : []).reduce((s, f) => s + (+(f && f.amount) || 0), 0);
-      C.bal.other[o.sym] = fromRaw((+d.balance || 0) + frozen, 6);
-    } else if (o.chain === 'ltc') {
-      const j = await getJSON(LTC_API + encodeURIComponent(a));
-      const c = j.chain_stats, m = j.mempool_stats;
-      if (!c || !m) throw new Error('LTC');
-      C.bal.other[o.sym] = (c.funded_txo_sum - c.spent_txo_sum + m.funded_txo_sum - m.spent_txo_sum) / 1e8;
+    let sum = 0;
+    for (const a of oAddrs(o)) {
+      if (o.chain === 'erc20') {
+        sum += fromRaw(await rpc('eth_call', [{to:o.contract, data:balData(a)}, 'latest']), o.dec || 18);
+      } else if (o.chain === 'avax') {
+        const j = await post(AVAX_RPC, {jsonrpc:'2.0', id:1, method:'eth_getBalance', params:[a, 'latest']});
+        if (typeof j.result !== 'string') throw new Error('AVAX');
+        sum += fromRaw(j.result, 18);
+      } else if (o.chain === 'sol') {
+        const j = await post(SOL_RPC, {jsonrpc:'2.0', id:1, method:'getBalance', params:[a]});
+        if (!j.result || typeof j.result.value !== 'number') throw new Error('SOL');
+        sum += fromRaw(j.result.value, 9);
+      } else if (o.chain === 'trx') {
+        const j = await getJSON(TRX_API + encodeURIComponent(a));
+        if (!Array.isArray(j.data)) throw new Error('TRX');
+        const d = j.data[0] || {};
+        const frozen = (Array.isArray(d.frozenV2) ? d.frozenV2 : []).reduce((s, f) => s + (+(f && f.amount) || 0), 0);
+        sum += fromRaw((+d.balance || 0) + frozen, 6);
+      } else if (o.chain === 'ltc') {
+        const j = await getJSON(LTC_API + encodeURIComponent(a));
+        const c = j.chain_stats, m = j.mempool_stats;
+        if (!c || !m) throw new Error('LTC');
+        sum += (c.funded_txo_sum - c.spent_txo_sum + m.funded_txo_sum - m.spent_txo_sum) / 1e8;
+      }
     }
+    C.bal.other[o.sym] = sum;
   }));
   C.t.other = Date.now();
   const bad = targets.filter((o, i) => res[i].status === 'rejected').map(o => o.sym);
@@ -470,9 +480,12 @@ function snapshot() {
   };
   const v = {btc:q.btc * px('bitcoin'), eth:q.eth * px('ethereum'), link:q.link * px('chainlink'), other:0};
   const others = S.others.map(o => {
-    const auto = isAuto(o) && C.bal.other && C.bal.other[o.sym] != null;
-    const q = auto ? C.bal.other[o.sym] : num(o.q);
-    return {...o, q, auto, v:q * px(o.id)};
+    const p = px(o.id);
+    const hasAuto = isAuto(o);
+    const autoQ = hasAuto && C.bal.other && C.bal.other[o.sym] != null ? C.bal.other[o.sym] : 0;
+    const manQ = num(o.q);
+    const q = autoQ + manQ;
+    return {...o, q, autoQ, manQ, hasAuto, p, vAuto:autoQ * p, vMan:manQ * p, v:q * p};
   });
   v.other = others.reduce((s, o) => s + o.v, 0);
   const total = v.btc + v.eth + v.link + v.other;
@@ -555,9 +568,12 @@ const openRow = new Set();
 function detail(k, sn) {
   let lines;
   if (k === 'other') {
-    lines = sn.others.slice().sort((a, b) => b.v - a.v).map(o => ({
-      n:o.sym + (o.auto ? '' : '（手入力）'), q:o.q, u:o.sym, v:o.v, d:o.q >= 1000 ? 2 : 6
-    }));
+    lines = [];
+    sn.others.slice().sort((a, b) => b.v - a.v).forEach(o => {
+      const d = o.q >= 1000 ? 2 : 6;
+      if (o.autoQ > 0) lines.push({n:o.sym + '（ウォレット）', q:o.autoQ, u:o.sym, v:o.vAuto, d});
+      if (o.manQ > 0) lines.push({n:o.sym + '（手入力の分）', q:o.manQ, u:o.sym, v:o.vMan, d});
+    });
   } else {
     const src = {
       btc:  [['ウォレット', C.bal.btc], ['手入力の分', num(S.manual.btc)]],
@@ -693,9 +709,10 @@ function renderSet() {
   $('tSum').innerHTML = sum === 100 ? '<span style="color:var(--ok)">合計 100%</span>' : `<span style="color:var(--warn)">合計 ${sum}%（100%にしてください）</span>`;
   if (!$('others').contains(document.activeElement)) $('others').innerHTML = S.others.map((o, i) => {
     const auto = isAuto(o), v = auto && C.bal.other ? C.bal.other[o.sym] : null;
-    return `<div class="orow"><span>${esc(o.sym)}</span>` + (auto
-      ? `<div class="autoq num">${v != null ? esc(qty(v, 6)) : '取得待ち'}<i>自動</i></div>`
-      : `<input data-oi="${i}" inputmode="decimal" value="${esc(o.q)}" aria-label="${esc(o.sym)}の枚数">`) + '</div>';
+    return `<div class="orow"><span>${esc(o.sym)}</span><div class="ostack">` +
+      (auto ? `<div class="autoq num">${v != null ? esc(qty(v, 6)) : '取得待ち'}<i>自動</i></div>` : '') +
+      `<input data-oi="${i}" inputmode="decimal" value="${o.q ? esc(o.q) : ''}" aria-label="${esc(o.sym)}の手入力の分" placeholder="${auto ? '＋ 取引所・ステーク分' : '枚数'}">` +
+      '</div></div>';
   }).join('');
 }
 function renderTop(sn) {

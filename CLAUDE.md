@@ -44,9 +44,11 @@ LINK は必ず `chainlink`（イーサリアム上のLINK本体）。ブリッ�
 | LTC | `litecoin` | `ltcAddr` から自動 |
 | UNI | `uniswap` | `ethAddr` から自動（ERC-20 `balanceOf`） |
 | AVAX | `avalanche-2` | `ethAddr` から自動（C-Chain、同じ0xアドレス） |
-| NAORIS | `naoris-protocol` | 手入力のみ |
+| NAORIS | `naoris` | 手入力のみ |
 
-アドレスが未入力、または形式が不正なら自動取得をせず、設定画面の手入力値（`o.q`）を使う。取引所に置いているコインはこの手入力で足す。
+**保有枚数 = 自動取得した分 ＋ 手入力した分（足し算）。** 片方だけではない。取引所に置いている分や、自動では取れないステーキング中の分は、設定画面の手入力欄に入れると自動取得分に加算される。アドレスが未入力・形式不正なら手入力分だけになる。
+
+SOL・TRX・LTC のアドレス欄は**カンマ区切りで複数入れられる**（`oAddrs()` が分割する）。ソラナのステーク用アカウントはここに足す。`ethAddr` は1つだけ（ETH・stLINK の取得が単一アドレス前提のため）。
 
 ### 目標比率（`S.target`）
 
@@ -128,6 +130,8 @@ t        各取得の最終時刻
 - **Solana の公式公開RPC `api.mainnet-beta.solana.com` はブラウザから 403 を返す。** `solana-rpc.publicnode.com` を使うこと
 - `rpc.ankr.com/avalanche` と `rpc.ankr.com/solana` はAPIキーが要る。`rpc.ankr.com/eth` だけはキー不要
 - `apilist.tronscanapi.com` は CORS が通らない。TronGrid を使うこと
+- **Solana のステーク分は `getBalance` に含まれない。** 別のステークアカウントにあるため。列挙には `getProgramAccounts` が要るが、キー不要のRPC（publicnode / mainnet-beta / onfinality / drpc）は全部これを塞いでいる。なのでステークアカウントのアドレスを `solAddr` にカンマ区切りで足すか、手入力欄に入れてもらう
+- **CoinGecko の id は推測しない。** NAORIS は `naoris-protocol` ではなく `naoris`。間違っていても `simple/price` はエラーを返さず、そのキーを黙って省くだけなので価格0になって気づきにくい。id を変えるときは `migrate()` の `ALIAS` に旧idを登録して、保存済みの枚数を失わないこと
 - **DefiLlama のプロジェクト名は変わる。** 以前は `stake.link` だったが現在は `stake.link-liquid`。完全一致で絞ると静かに壊れるので、前方一致（`/^stake\.link/i`）で見ること
 
 ---
