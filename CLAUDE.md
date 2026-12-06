@@ -204,7 +204,14 @@ buzz(n) / tick()  振動（下記）
 
 - Plan：Monthly Plan（振り分け）/ Buy Log（積立の記録）/ Cost & P/L（元本・評価額・平均取得単価）
 - Trend：Trend（推移・Share / Value / Stack、30D / 90D / All / 月末）/ Price（コイン別の価格）/ Rewards（ステークで増えた枚数）/ vs Target / Yearly
-- Settings：Display / Wallets / Manual Entry / Other Coins / Cost Basis / Target Mix / Haptics / Backup / Lock
+- Settings：4つのカテゴリ（`<details class="grp">`）に畳んである。**既定は全部閉じている**
+  - `#g-hold` **Holdings** — Wallets / Manual Entry / Other Coins
+  - `#g-plan` **Strategy** — Target Mix / Cost Basis
+  - `#g-look` **Appearance** — Display / Haptics
+  - `#g-data` **Data** — Backup / Lock
+
+  中のカードは `<section class="sub">` で、見出しは `<h3>`。**閉じていても DOM には居る**ので `renderSet()` はそのまま動く。開閉は保存しない（起動時はいつも畳まれている／使っている間は開いたまま）。
+  Assets の案内から飛ぶボタンは `data-go="set" data-open="g-hold"` のように書くと、そのカテゴリを開いてスクロールする。
 
 ステークタブは4つ：ETH（`S.stakedEth`・手入力）/ stLINK（`C.bal.stlink`・自動）/ SOL（`S.stakedSol`・手入力）/ TRX（`C.bal.staked.TRX`・自動）
 
