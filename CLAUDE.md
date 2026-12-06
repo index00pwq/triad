@@ -1,0 +1,191 @@
+# Triad — 資産管理ウェブアプリ
+
+スマホで使う単一ファイルのPWA。GitHub Pages で公開している。
+
+- 公開URL: https://index00pwq.github.io/triad/
+- ファイル構成: `index.html`（HTML + CSS + JS を全部内包・ビルドなし）/ `manifest.webmanifest` / `icon-180.png` / `icon-512.png`
+
+---
+
+## 絶対に守るルール
+
+1. **個人情報をリポジトリに入れない**
+   - ウォレットアドレス・保有枚数・積立額は、スマホの localStorage だけに保存する
+   - コード・URL・コミットメッセージ・コメントに実値を書かない
+   - `DEF` と `OTHER_DEF` の初期値は必ず空文字か `0`。**実際の保有枚数を初期値として埋めない**
+   - コミット前に必ず確認：`0x` から始まる40桁、BTC/LTC/SOL/TRXのアドレス、小数4桁以上の枚数リテラル、APIキー
+2. 単一ファイル構成を崩さない。npm・ビルドツール・外部JSライブラリを導入しない（フォントのみ Google Fonts）
+3. `manifest.webmanifest` とアイコン2つは変更しない
+4. 目標比率・積立ロジック・デザイン方針を勝手に変えない
+5. 金色（gold / `#d4af37` 系）は使わない
+6. APIキーが要るサービスには切り替えない（キーをコードに置けないため）
+
+---
+
+## 資産構成
+
+### メイン3銘柄（`MAIN`）
+
+| key | 表示 | CoinGecko id |
+|---|---|---|
+| `btc` | BTC | `bitcoin` |
+| `eth` | ETH | `ethereum` |
+| `link` | LINK | `chainlink` |
+
+LINK は必ず `chainlink`（イーサリアム上のLINK本体）。ブリッジ版・ラップ版のidに変えない。
+
+### その他（`OTHER_DEF`）
+
+| 銘柄 | CoinGecko id | 枚数の取得元 |
+|---|---|---|
+| SOL | `solana` | `solAddr` から自動 |
+| TRX | `tron` | `trxAddr` から自動（ステーク中の `frozenV2` も合算） |
+| AAVE | `aave` | `ethAddr` から自動（ERC-20 `balanceOf`） |
+| LTC | `litecoin` | `ltcAddr` から自動 |
+| UNI | `uniswap` | `ethAddr` から自動（ERC-20 `balanceOf`） |
+| AVAX | `avalanche-2` | `ethAddr` から自動（C-Chain、同じ0xアドレス） |
+| NAORIS | `naoris-protocol` | 手入力のみ |
+
+アドレスが未入力、または形式が不正なら自動取得をせず、設定画面の手入力値（`o.q`）を使う。取引所に置いているコインはこの手入力で足す。
+
+### 目標比率（`S.target`）
+
+BTC 30% / ETH 20% / LINK 40% / その他 10%
+
+### 積立ロジック（`plan()`）
+
+- **売らない。** 買い増しだけで比率を目標に寄せる
+- 不足している BTC・ETH・LINK にだけ配分する
+- **「その他」は積立の対象外**
+- 1,000円単位で振り分ける
+
+---
+
+## データの持ち方
+
+localStorage のキーは2つだけ。構造を変えるときは `migrate()` に移行処理を足す。キー名のバージョンは上げない（`migrate()` で吸収する）。
+
+### `triad.v1` → `S`（ユーザー入力・設定）
+
+```
+ethAddr   イーサリアム（ETH・stLINK・AAVE・UNI・AVAX）
+btcAddr   ビットコイン（カンマ/空白区切りで複数可）
+solAddr   ソラナ
+trxAddr   トロン
+ltcAddr   ライトコイン
+stakedEth     ステーク中ETH（手入力）
+manual        {btc, eth, link} 自動で取れない分の手入力
+others        その他コイン（手入力ぶんの枚数 q を持つ）
+target        {btc:30, eth:20, link:40, other:10}
+monthly       毎月の積立額
+aprOverride   {eth, link} 年率の手動上書き
+history       日次の記録（下記）
+view, hmode, hdays   表示状態
+```
+
+### `history` の1件（日次・自動）
+
+```
+d      'YYYY-MM-DD'
+total  その日の総資産（円）
+r      {btc, eth, link, other} 比率
+q      {btc, eth, link} 枚数
+sl     その日の stLINK 残高（自分の実績年率の計算に使う）
+at     記録した時刻
+```
+
+`refresh()` が成功するたびに当日分を upsert する。手動の保存ボタンはない。上限 `HKEEP`（400日）で古いものから捨てる。
+
+### `triad.cache.v1` → `C`（取得結果のキャッシュ）
+
+```
+prices   CoinGecko の価格
+bal      {eth, stlink, btc, other:{SOL,TRX,AAVE,LTC,UNI,AVAX}}
+apr      {eth, link, src}
+t        各取得の最終時刻
+```
+
+`load()` は浅いマージなので、**`DEF` に実データを書くと新規の訪問者にだけ見える＝公開漏れになる**。
+
+---
+
+## 外部API（すべてキー不要・ブラウザから直接叩けることを確認済み）
+
+| 用途 | エンドポイント |
+|---|---|
+| 価格（全銘柄・JPY/USD） | `api.coingecko.com/api/v3/simple/price` |
+| ETH・stLINK・AAVE・UNI 残高 | Ethereum JSON-RPC（`ethereum-rpc.publicnode.com` → `eth.llamarpc.com` → `rpc.ankr.com/eth`） |
+| AVAX 残高 | `api.avax.network/ext/bc/C/rpc`（`eth_getBalance`） |
+| SOL 残高 | `solana-rpc.publicnode.com`（`getBalance`） |
+| TRX 残高 | `api.trongrid.io/v1/accounts/{addr}`（`balance` + `frozenV2`、単位は sun＝1e6） |
+| BTC 残高 | `mempool.space/api/address/{addr}` → 失敗時 `blockstream.info/api/address/{addr}` |
+| LTC 残高 | `litecoinspace.org/api/address/{addr}`（mempool.space と同じ形） |
+| ETH 年率 | `eth-api.lido.fi/v1/protocol/steth/apr/sma`（stETH の7日平均） |
+| stLINK 年率 | `yields.llama.fi/pools` |
+
+### 既知の落とし穴
+
+- **Solana の公式公開RPC `api.mainnet-beta.solana.com` はブラウザから 403 を返す。** `solana-rpc.publicnode.com` を使うこと
+- `rpc.ankr.com/avalanche` と `rpc.ankr.com/solana` はAPIキーが要る。`rpc.ankr.com/eth` だけはキー不要
+- `apilist.tronscanapi.com` は CORS が通らない。TronGrid を使うこと
+- **DefiLlama のプロジェクト名は変わる。** 以前は `stake.link` だったが現在は `stake.link-liquid`。完全一致で絞ると静かに壊れるので、前方一致（`/^stake\.link/i`）で見ること
+
+---
+
+## 実装の地図
+
+```
+fetchPrices()  CoinGecko から MAIN + S.others の価格
+rpc()          Ethereum RPC（複数エンドポイントを順に試す）
+fetchEth()     ethAddr から ETH残高 + stLINK残高
+fetchBtc()     btcAddr（複数可）から BTC残高を合算
+fetchOthers()  その他コインの残高。チェーンごとに分岐、1つでも失敗したら throw
+fetchApr()     ETH年率と stLINK年率。12時間キャッシュ
+refresh()      上記をまとめて実行 → recordToday() → render()
+
+fromRaw(raw, dec)  16進/数値の生残高を小数に（decimals対応）
+VALID / oAddr / isAuto   チェーンごとのアドレス検証と、自動取得するかの判定
+snapshot()     今の枚数・金額・比率を計算
+plan()         積立の振り分け計算
+recordToday()  その日の記録を upsert
+dayChange()    前日比
+ownApr()       自分のstLINK残高の増え方から年率を出す（下記）
+render*()      画面描画（renderTop / renderHome / renderPlan / renderStake / renderHist / renderSet）
+migrate()      古い保存データの移行。起動時とバックアップ読み込み後に呼ぶ
+```
+
+画面は5タブ：配分 `home` / 積立 `plan` / ステーク `stake` / 推移 `hist` / 設定 `set`
+
+### stLINK の年率（`ownApr()`）
+
+1. `history` の `sl`（stLINK残高）を新しい方から遡る
+2. 1日あたりの増加が 0〜+0.3% の範囲なら「利息で自然に増えた」とみなして続ける
+3. 減った、または +0.3%/日を超えて増えた日は入出金とみなし、そこで打ち切る
+4. その区間が **7日以上** あれば、複利の年率に換算して採用する
+5. 7日に満たなければ DefiLlama の値を使う
+
+手動上書き（`aprOverride`）があれば、それが最優先。
+
+---
+
+## デザイン方針
+
+- 白基調で上品・高級感。余白を広く、線は細く
+- **金色は使わない**
+- 色は CSS変数で管理する：
+  `--bg` `--paper` `--ink` `--mute` `--line` `--soft` `--btc` `--eth` `--link` `--other` `--ok` `--warn`
+- 見出しは Shippori Mincho、数字は Inter、本文は Noto Sans JP
+- スマホ前提。タップ領域は最低 44〜52px
+
+---
+
+## 変更時のチェックリスト
+
+1. アドレス・枚数・APIキーがコードに入っていないか grep した
+2. `DEF` / `OTHER_DEF` の初期値が空か 0 になっている
+3. `manifest.webmanifest` とアイコンを触っていない
+4. `file://` で直接開かず、ローカルHTTPサーバで確認した（CORS の挙動が本番と変わるため）
+5. ブラウザのコンソールにエラーが出ていない
+6. localStorage が空の初期状態で、5タブすべてが壊れずに開く
+7. 古い `triad.v1` が残っている状態でも `migrate()` が吸収する
+8. 目標比率と積立ロジック（売らない・1,000円単位・その他は対象外）が変わっていない

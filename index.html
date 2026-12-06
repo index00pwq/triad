@@ -61,6 +61,7 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 <section class="hero">
   <div class="lab">総資産</div>
   <div class="total" id="total">—</div>
+  <div class="sub" id="delta"></div>
   <div class="sub"><span class="num" id="totalUsd"></span><span id="updated">まだ取得していません</span></div>
   <div class="chips" id="chips"></div>
   <div id="notice"></div>
@@ -126,12 +127,6 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
     <div class="after" id="after"></div>
     <p class="note">1,000円単位に丸めています。枚数は今の価格での目安です。</p>
   </div>
-  <div class="card">
-    <h2>記録</h2>
-    <p class="lead" id="recLead">今の比率と資産額を今月の記録として残します。</p>
-    <div class="step"><button class="btn dark" id="saveRec">今月の記録を保存</button></div>
-    <p class="note" id="recMsg"></p>
-  </div>
 </section>
 
 <style>
@@ -159,6 +154,7 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 
 <style>
 .seg{display:inline-flex;border:1px solid var(--line);border-radius:99px;padding:3px;margin-top:14px}
+.seg+.seg{margin-left:8px}
 .seg button{min-height:36px;padding:0 16px;border:0;border-radius:99px;background:transparent;font:500 14px "Noto Sans JP",sans-serif;color:var(--mute);cursor:pointer}
 .seg button.on{background:var(--ink);color:#fff}
 .hfig{position:relative;height:240px;margin-top:12px}.hfig>svg{position:absolute;inset:0;width:100%;height:100%}
@@ -171,8 +167,9 @@ h1,h2,h3{font-family:"Shippori Mincho",serif;font-weight:600;margin:0;line-heigh
 <section class="view" id="v-hist">
   <div class="card">
     <h2>推移</h2>
-    <p class="lead">毎月の記録から、目標に近づいていく様子を見ます。点線は目標です。</p>
+    <p class="lead">更新するたびに、その日の資産額と比率を自動で記録します。点線は目標です。</p>
     <div class="seg" role="tablist"><button class="on" data-h="pct">比率</button><button data-h="val">資産額</button></div>
+    <div class="seg" role="tablist"><button data-hd="30">30日</button><button class="on" data-hd="90">90日</button><button data-hd="0">全部</button></div>
     <div class="hfig"><svg id="hsvg" role="img" aria-label="推移グラフ"></svg></div>
     <div class="legend" id="hleg" style="flex-wrap:wrap"></div>
     <div class="hlist" id="hlist"></div>
@@ -190,13 +187,18 @@ textarea{min-height:96px;font-size:13px}
 .orow span{font-weight:500}
 .sum{font-size:13px;margin-top:8px}
 .priv{font-size:13px;color:var(--mute);background:var(--paper);border-radius:14px;padding:12px 14px;margin-top:14px}
+.autoq{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:11px 12px;color:var(--mute)}
+.autoq i{font-style:normal;font-size:11px;color:var(--ok);border:1px solid var(--ok);border-radius:99px;padding:1px 8px}
 </style>
 <section class="view" id="v-set">
   <div class="card">
     <h2>ウォレット</h2>
-    <p class="lead">公開アドレスだけを入れます。シードフレーズや秘密鍵は絶対に入れないでください。</p>
-    <div class="field"><label for="ethAddr">イーサリアムのアドレス（ETHとstLINKを自動取得）</label><input id="ethAddr" placeholder="0x…" autocomplete="off" spellcheck="false"></div>
-    <div class="field"><label for="btcAddr">ビットコインのアドレス（複数ならカンマ区切り）</label><input id="btcAddr" placeholder="bc1…" autocomplete="off" spellcheck="false"></div>
+    <p class="lead">公開アドレスだけを入れます。シードフレーズや秘密鍵は絶対に入れないでください。入れた分は枚数を自動で取ってきます。空のままなら手入力の分だけで計算します。</p>
+    <div class="field"><label for="ethAddr">イーサリアム（ETH・stLINK・AAVE・UNI、同じアドレスでAVAXも）</label><input id="ethAddr" placeholder="0x…" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="btcAddr">ビットコイン（複数ならカンマ区切り）</label><input id="btcAddr" placeholder="bc1…" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="solAddr">ソラナ（SOL）</label><input id="solAddr" placeholder="英数字32〜44文字" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="trxAddr">トロン（TRX・ステーク中の分も合算します）</label><input id="trxAddr" placeholder="T…" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="ltcAddr">ライトコイン（LTC）</label><input id="ltcAddr" placeholder="ltc1… または L…" autocomplete="off" spellcheck="false"></div>
     <div class="priv">アドレスと枚数はこのスマホの中にだけ保存されます。アプリのコードやURLには入らないので、リンクを見られても中身は空です。ただし、アドレスそのものを知っている人は、ブロックチェーン上で残高を見られます。</div>
   </div>
   <div class="card">
@@ -211,7 +213,7 @@ textarea{min-height:96px;font-size:13px}
   </div>
   <div class="card">
     <h2>その他のコイン</h2>
-    <p class="lead">買い足したときは、ここの枚数を書き換えてください。積立の計算には入りません。</p>
+    <p class="lead">上でアドレスを入れた分は「自動」と出ます。取引所にある分やNAORISは、ここに枚数を入れてください。積立の計算には入りません。</p>
     <div id="others"></div>
   </div>
   <div class="card">
@@ -258,25 +260,31 @@ const MAIN = [
   {k:'link', sym:'LINK', name:'チェーンリンク', cg:'chainlink', color:'var(--link)'}
 ];
 const OTHER_DEF = [
-  {id:'solana', sym:'SOL', q:3.88297334},
-  {id:'tron', sym:'TRX', q:769.708541},
-  {id:'aave', sym:'AAVE', q:1.13},
-  {id:'litecoin', sym:'LTC', q:2.3943},
-  {id:'uniswap', sym:'UNI', q:20.08},
-  {id:'avalanche-2', sym:'AVAX', q:4.26230511},
-  {id:'naoris-protocol', sym:'NAORIS', q:6120.02653705}
+  {id:'solana', sym:'SOL', q:0, chain:'sol'},
+  {id:'tron', sym:'TRX', q:0, chain:'trx'},
+  {id:'aave', sym:'AAVE', q:0, chain:'erc20', contract:'0x7Fc66500c84A76Ad7e9c93437bFc5Ac33E2DDaE9', dec:18},
+  {id:'litecoin', sym:'LTC', q:0, chain:'ltc'},
+  {id:'uniswap', sym:'UNI', q:0, chain:'erc20', contract:'0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984', dec:18},
+  {id:'avalanche-2', sym:'AVAX', q:0, chain:'avax'},
+  {id:'naoris-protocol', sym:'NAORIS', q:0, chain:null}
 ];
 const STLINK = '0xb8b295df2cd735b15be5eb419517aa626fc43cd5';
 const RPCS = ['https://ethereum-rpc.publicnode.com','https://eth.llamarpc.com','https://rpc.ankr.com/eth'];
+const AVAX_RPC = 'https://api.avax.network/ext/bc/C/rpc';
+const SOL_RPC = 'https://solana-rpc.publicnode.com';
+const TRX_API = 'https://api.trongrid.io/v1/accounts/';
+const LTC_API = 'https://litecoinspace.org/api/address/';
 const KEY = 'triad.v1', CKEY = 'triad.cache.v1';
+const HKEEP = 400;
 
-const DEF = {ethAddr:'', btcAddr:'', stakedEth:1.00117, manual:{btc:0, eth:0, link:0},
-  others:OTHER_DEF, target:{btc:30, eth:20, link:40, other:10}, monthly:50000,
-  aprOverride:{eth:null, link:null}, history:[], view:'home', hmode:'pct'};
+/* 初期値に実データを入れないこと。アドレスと枚数はこのスマホのlocalStorageにだけ入る */
+const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'', stakedEth:0, manual:{btc:0, eth:0, link:0},
+  others:OTHER_DEF, target:{btc:30, eth:20, link:40, other:10}, monthly:10000,
+  aprOverride:{eth:null, link:null}, history:[], view:'home', hmode:'pct', hdays:90};
 
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ? Object.assign(structuredClone(d), v) : structuredClone(d); } catch(e) { return structuredClone(d); } };
 const S = load(KEY, DEF);
-const C = load(CKEY, {prices:{}, bal:{eth:0, stlink:0, btc:0}, apr:{eth:null, link:null, src:{}}, t:{}});
+const C = load(CKEY, {prices:{}, bal:{eth:0, stlink:0, btc:0, other:{}}, apr:{eth:null, link:null, src:{}}, t:{}});
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
 const saveC = () => { try { localStorage.setItem(CKEY, JSON.stringify(C)); } catch(e) {} };
 
@@ -286,9 +294,28 @@ const yen = v => '¥' + Math.round(v || 0).toLocaleString('ja-JP');
 const usd = v => '$' + (v || 0).toLocaleString('en-US', {maximumFractionDigits:0});
 const qty = (v, d = 6) => (+v || 0).toLocaleString('en-US', {maximumFractionDigits:d});
 const pct = v => (v * 100).toFixed(1) + '%';
+const man = v => v >= 1e8 ? (v / 1e8).toFixed(2) + '億' : v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : (v / 1e4).toFixed(1) + '万';
 const num = v => { const n = parseFloat(String(v).replace(/[,，\s]/g, '')); return isFinite(n) ? n : 0; };
 const fmtTime = t => { const d = new Date(t); return d.getMonth() + 1 + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const monthKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+const dayKey = (d = new Date()) => monthKey(d) + '-' + String(d.getDate()).padStart(2, '0');
+const dayLabel = s => String(s).slice(5).replace('-', '/');
+
+/* ---------- 保存データの移行（古い版からでも壊れないように） ---------- */
+function migrate() {
+  if (!C.bal || typeof C.bal !== 'object') C.bal = {eth:0, stlink:0, btc:0, other:{}};
+  if (!C.bal.other || typeof C.bal.other !== 'object') C.bal.other = {};
+  const byId = {}; (Array.isArray(S.others) ? S.others : []).forEach(o => { if (o && o.id) byId[o.id] = o; });
+  S.others = OTHER_DEF.map(d => ({...d, q:byId[d.id] ? num(byId[d.id].q) : 0}));
+  S.history = (Array.isArray(S.history) ? S.history : [])
+    .map(h => h && h.d ? h : (h && h.m ? {...h, d:h.m + '-01'} : null))
+    .filter(h => h && h.r && typeof h.total === 'number')
+    .sort((a, b) => a.d < b.d ? -1 : 1);
+  if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
+  ['ethAddr', 'btcAddr', 'solAddr', 'trxAddr', 'ltcAddr'].forEach(k => { if (typeof S[k] !== 'string') S[k] = ''; });
+  if (S.hdays == null) S.hdays = 90;
+}
+migrate(); save();
 
 /* ---------- data fetching ---------- */
 async function getJSON(url, opt, ms = 12000) {
@@ -312,7 +339,28 @@ async function rpc(method, params) {
   }
   throw err || new Error('rpc');
 }
-const wei = hex => { const b = BigInt(hex || '0x0'); return Number(b / 10n ** 10n) / 1e8; };
+const fromRaw = (raw, dec) => {
+  try {
+    const b = typeof raw === 'string' ? BigInt(raw || '0x0') : BigInt(Math.round(+raw || 0));
+    const keep = Math.min(dec, 8);
+    return Number(b / 10n ** BigInt(dec - keep)) / Math.pow(10, keep);
+  } catch(e) { return 0; }
+};
+const wei = hex => fromRaw(hex, 18);
+const balData = addr => '0x70a08231' + addr.slice(2).toLowerCase().padStart(64, '0');
+const VALID = {
+  erc20: a => /^0x[0-9a-fA-F]{40}$/.test(a),
+  avax:  a => /^0x[0-9a-fA-F]{40}$/.test(a),
+  sol:   a => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(a),
+  trx:   a => /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a),
+  ltc:   a => /^(ltc1[a-z0-9]{25,}|[LM3][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(a)
+};
+const oAddr = o => {
+  if (!o || !o.chain) return '';
+  if (o.chain === 'erc20' || o.chain === 'avax') return String(S.ethAddr || '').trim();
+  return String(S[o.chain + 'Addr'] || '').trim();
+};
+const isAuto = o => !!(o && o.chain && VALID[o.chain] && VALID[o.chain](oAddr(o)));
 async function fetchEth() {
   const a = S.ethAddr.trim();
   if (!/^0x[0-9a-fA-F]{40}$/.test(a)) { C.bal.eth = 0; C.bal.stlink = 0; return 'skip'; }
@@ -346,7 +394,7 @@ async function fetchApr() {
   try {
     const j = await getJSON('https://yields.llama.fi/pools', {}, 25000);
     const pools = j.data || [];
-    const sl = pools.filter(p => p.project === 'stake.link' && /STLINK/i.test(p.symbol || '') && p.chain === 'Ethereum').sort((a, b) => (b.tvlUsd || 0) - (a.tvlUsd || 0))[0];
+    const sl = pools.filter(p => /^stake\.link/i.test(p.project || '') && /^STLINK$/i.test(p.symbol || '') && p.chain === 'Ethereum').sort((a, b) => (b.tvlUsd || 0) - (a.tvlUsd || 0))[0];
     if (sl && sl.apy > 0) { C.apr.link = sl.apy; C.apr.src.link = 'DefiLlama（stake.link）'; got++; }
     if (!C.apr.eth) {
       const lp = pools.find(p => p.project === 'lido' && p.symbol === 'STETH');
@@ -356,14 +404,50 @@ async function fetchApr() {
   if (!got) throw new Error('apr');
   C.t.apr = Date.now();
 }
+async function fetchOthers() {
+  const targets = S.others.filter(isAuto);
+  if (!targets.length) return 'skip';
+  if (!C.bal.other) C.bal.other = {};
+  const post = (u, body) => getJSON(u, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
+  const res = await Promise.allSettled(targets.map(async o => {
+    const a = oAddr(o);
+    if (o.chain === 'erc20') {
+      C.bal.other[o.sym] = fromRaw(await rpc('eth_call', [{to:o.contract, data:balData(a)}, 'latest']), o.dec || 18);
+    } else if (o.chain === 'avax') {
+      const j = await post(AVAX_RPC, {jsonrpc:'2.0', id:1, method:'eth_getBalance', params:[a, 'latest']});
+      if (typeof j.result !== 'string') throw new Error('AVAX');
+      C.bal.other[o.sym] = fromRaw(j.result, 18);
+    } else if (o.chain === 'sol') {
+      const j = await post(SOL_RPC, {jsonrpc:'2.0', id:1, method:'getBalance', params:[a]});
+      if (!j.result || typeof j.result.value !== 'number') throw new Error('SOL');
+      C.bal.other[o.sym] = fromRaw(j.result.value, 9);
+    } else if (o.chain === 'trx') {
+      const j = await getJSON(TRX_API + encodeURIComponent(a));
+      if (!Array.isArray(j.data)) throw new Error('TRX');
+      const d = j.data[0] || {};
+      const frozen = (Array.isArray(d.frozenV2) ? d.frozenV2 : []).reduce((s, f) => s + (+(f && f.amount) || 0), 0);
+      C.bal.other[o.sym] = fromRaw((+d.balance || 0) + frozen, 6);
+    } else if (o.chain === 'ltc') {
+      const j = await getJSON(LTC_API + encodeURIComponent(a));
+      const c = j.chain_stats, m = j.mempool_stats;
+      if (!c || !m) throw new Error('LTC');
+      C.bal.other[o.sym] = (c.funded_txo_sum - c.spent_txo_sum + m.funded_txo_sum - m.spent_txo_sum) / 1e8;
+    }
+  }));
+  C.t.other = Date.now();
+  const bad = targets.filter((o, i) => res[i].status === 'rejected').map(o => o.sym);
+  if (bad.length) throw new Error(bad.join('・'));
+}
+
 const status = {};
 async function refresh() {
   const b = $('refresh'); b.classList.add('spin'); b.disabled = true;
-  const jobs = {価格:fetchPrices, ETH:fetchEth, BTC:fetchBtc, 年率:fetchApr};
+  const jobs = {価格:fetchPrices, ETH:fetchEth, BTC:fetchBtc, その他:fetchOthers, 年率:fetchApr};
   const res = await Promise.allSettled(Object.values(jobs).map(f => f()));
   Object.keys(jobs).forEach((k, i) => status[k] = res[i].status === 'fulfilled' ? (res[i].value === 'skip' ? 'skip' : 'ok') : 'ng');
   C.t.last = Date.now(); saveC();
   b.classList.remove('spin'); b.disabled = false;
+  recordToday(snapshot());
   render();
 }
 
@@ -376,7 +460,11 @@ function snapshot() {
     link: C.bal.stlink + num(S.manual.link)
   };
   const v = {btc:q.btc * px('bitcoin'), eth:q.eth * px('ethereum'), link:q.link * px('chainlink'), other:0};
-  const others = S.others.map(o => ({...o, v:num(o.q) * px(o.id)}));
+  const others = S.others.map(o => {
+    const auto = isAuto(o) && C.bal.other && C.bal.other[o.sym] != null;
+    const q = auto ? C.bal.other[o.sym] : num(o.q);
+    return {...o, q, auto, v:q * px(o.id)};
+  });
   v.other = others.reduce((s, o) => s + o.v, 0);
   const total = v.btc + v.eth + v.link + v.other;
   const usdTotal = (P.bitcoin && P.bitcoin.usd) ? total * P.bitcoin.usd / P.bitcoin.jpy : 0;
@@ -400,6 +488,44 @@ function plan(sn, amount) {
   const v2 = {...sn.v}; MAIN.forEach(c => v2[c.k] += out[c.k]);
   const r2 = {}; for (const k in v2) r2[k] = newT ? v2[k] / newT : 0;
   return {A, out, r2};
+}
+
+function recordToday(sn) {
+  if (!sn || !sn.total) return;
+  const d = dayKey();
+  const rec = {d, total:Math.round(sn.total),
+    r:{btc:+sn.r.btc.toFixed(4), eth:+sn.r.eth.toFixed(4), link:+sn.r.link.toFixed(4), other:+sn.r.other.toFixed(4)},
+    q:{btc:sn.q.btc, eth:sn.q.eth, link:sn.q.link}, sl:C.bal.stlink || 0, at:Date.now()};
+  S.history = S.history.filter(h => h.d !== d).concat(rec).sort((a, b) => a.d < b.d ? -1 : 1);
+  if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
+  save();
+}
+function ownApr() {
+  const H = S.history.filter(h => +h.sl > 0).sort((a, b) => a.d < b.d ? -1 : 1);
+  if (H.length < 2) return null;
+  const day = s => Date.parse(s + 'T00:00:00') / 86400e3;
+  let i = H.length - 1;
+  while (i > 0) {
+    const a = H[i - 1], b = H[i], dd = day(b.d) - day(a.d);
+    if (!(dd > 0)) break;
+    const g = b.sl / a.sl;
+    /* 1日あたり 0〜+0.3% の範囲だけ「利息で自然に増えた」とみなす。
+       それを外れた動きは入出金なので、そこで打ち切る */
+    if (g < 1 || g > Math.pow(1.003, dd)) break;
+    i--;
+  }
+  const a = H[i], b = H[H.length - 1], days = day(b.d) - day(a.d);
+  if (!(days >= 7) || !(a.sl > 0)) return null;
+  const apr = (Math.pow(b.sl / a.sl, 365 / days) - 1) * 100;
+  return isFinite(apr) && apr > 0 && apr < 100 ? {apr, days:Math.round(days)} : null;
+}
+function dayChange(sn) {
+  if (!sn || !sn.total) return null;
+  const today = dayKey();
+  const prev = S.history.filter(h => h.d < today).slice(-1)[0];
+  if (!prev || !prev.total) return null;
+  const diff = sn.total - prev.total;
+  return {diff, pct:diff / prev.total, from:prev.d};
 }
 
 /* ---------- rendering ---------- */
@@ -446,8 +572,6 @@ function renderPlan(sn) {
   $('after').innerHTML = '買ったあとの比率' +
     `<div class="stack">${KEYS.map(k => `<span style="width:${p.r2[k] * 100}%;background:${COL[k]}"></span>`).join('')}</div>` +
     KEYS.map(k => `<span class="num">${LBL[k]} ${pct(p.r2[k])}</span>`).join('　');
-  const has = S.history.some(h => h.m === monthKey());
-  $('recLead').textContent = has ? '今月はもう記録があります。保存すると今の値で上書きします。' : '今月はまだ記録していません。今の比率と資産額を残しておきましょう。';
 }
 function lineChart(svg, series, opt) {
   const draw = () => {
@@ -484,9 +608,11 @@ function renderStake(sn) {
     {k:'link', sym:'stLINK', amt:C.bal.stlink, px:sn.px.link, note:'stake.linkで受け取ったstLINK'}
   ];
   $('stakes').innerHTML = items.map(it => {
-    const auto = C.apr[it.k], ov = S.aprOverride[it.k];
-    const apr = ov != null && ov !== '' ? num(ov) : auto;
-    const src = ov != null && ov !== '' ? '自分で入れた値' : (auto ? C.apr.src[it.k] : '取得できていません。下に入れると計算します');
+    const auto = C.apr[it.k], ov = S.aprOverride[it.k], own = it.k === 'link' ? ownApr() : null;
+    const apr = ov != null && ov !== '' ? num(ov) : (own ? own.apr : auto);
+    const src = ov != null && ov !== '' ? '自分で入れた値'
+      : own ? '自分のstLINK残高の増え方（' + own.days + '日間の実績）'
+      : (auto ? C.apr.src[it.k] + (it.k === 'link' ? '（自分の実績が7日分たまると自動で切り替わります）' : '') : '取得できていません。下に入れると計算します');
     const yrs = [1, 5, 10, 20];
     const kv = apr ? yrs.map(y => { const a = it.amt * Math.pow(1 + apr / 100, y); return `<div><div class="k">${y}年後</div><div class="v">${qty(a, it.k === 'eth' ? 3 : 1)}</div><div class="y">+${qty(a - it.amt, it.k === 'eth' ? 4 : 1)}</div></div>`; }).join('') : '';
     return `<div class="card stk"><div class="head"><div><h3>${it.sym}</h3><div class="q num" style="font-size:13px;color:var(--mute)">${qty(it.amt, it.k === 'eth' ? 5 : 2)} ${it.k === 'eth' ? 'ETH' : 'stLINK'} · ${esc(it.note)}</div></div>
@@ -503,36 +629,48 @@ function renderStake(sn) {
   });
 }
 function renderHist() {
-  const H = S.history.slice().sort((a, b) => a.m < b.m ? -1 : 1);
-  document.querySelectorAll('.seg button').forEach(b => b.classList.toggle('on', b.dataset.h === S.hmode));
+  const all = S.history.slice().sort((a, b) => a.d < b.d ? -1 : 1);
+  document.querySelectorAll('[data-h]').forEach(b => b.classList.toggle('on', b.dataset.h === S.hmode));
+  document.querySelectorAll('[data-hd]').forEach(b => b.classList.toggle('on', +b.dataset.hd === +S.hdays));
+  const H = +S.hdays > 0 ? all.slice(-S.hdays) : all;
   const svg = $('hsvg');
-  if (!H.length) { svg.innerHTML = ''; $('hlist').innerHTML = '<p class="empty">まだ記録がありません。積立のページから毎月保存すると、ここに推移が出ます。</p>'; return; }
-  const xs = H.map(h => h.m.slice(2).replace('-', '/'));
+  if (!H.length) { svg.innerHTML = ''; $('hleg').innerHTML = ''; $('hlist').innerHTML = '<p class="empty">まだ記録がありません。更新すると、その日の資産額が自動で記録されます。</p>'; return; }
+  const xs = H.map(h => dayLabel(h.d));
   $('hleg').innerHTML = S.hmode === 'pct' ? KEYS.map(k => `<b style="font-weight:500;color:${COL[k]}">● <i style="font-style:normal;color:var(--mute)">${LBL[k]}</i></b>`).join('') : '';
   if (S.hmode === 'pct') {
     lineChart(svg, KEYS.map(k => ({y:H.map(h => h.r[k] * 100), c:COL[k]})), {x:xs, fy:v => v.toFixed(0) + '%', min:0, extra:KEYS.map(k => S.target[k]),
       guides:KEYS.map(k => ({v:S.target[k], c:COL[k]}))});
   } else {
-    lineChart(svg, [{y:H.map(h => h.total), c:'var(--ink)', fill:true}], {x:xs, fy:v => v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : (v / 1e4).toFixed(1) + '万'});
+    lineChart(svg, [{y:H.map(h => h.total), c:'var(--ink)', fill:true}], {x:xs, fy:man});
   }
-  $('hlist').innerHTML = H.slice().reverse().map(h => `<div class="hrow"><span class="num">${esc(h.m.replace('-', '年'))}月</span><span class="num" style="text-align:right">${yen(h.total)}</span>
-    <button class="del" data-del="${esc(h.m)}">削除</button>
+  $('hlist').innerHTML = H.slice().reverse().slice(0, 30).map((h, i, arr) => { const pv = arr[i + 1], df = pv ? h.total - pv.total : null; return `<div class="hrow"><span class="num">${esc(h.d.replace(/-/g, '/'))}</span><span class="num" style="text-align:right">${yen(h.total)}${df != null ? ` <i style="font-style:normal;font-size:12px;color:${df >= 0 ? 'var(--ok)' : 'var(--warn)'}">${df >= 0 ? '+' : '−'}${esc(yen(Math.abs(df)))}</i>` : ''}</span>
+    <button class="del" data-del="${esc(h.d)}">削除</button>
     <div class="stack">${KEYS.map(k => `<span style="width:${h.r[k] * 100}%;background:${COL[k]}" title="${LBL[k]}"></span>`).join('')}</div>
-    <span class="q num" style="grid-column:1/4;font-size:12px;color:var(--mute)">${KEYS.map(k => LBL[k] + ' ' + pct(h.r[k])).join('　')}</span></div>`).join('');
+    <span class="q num" style="grid-column:1/4;font-size:12px;color:var(--mute)">${KEYS.map(k => LBL[k] + ' ' + pct(h.r[k])).join('　')}</span></div>`; }).join('') + (all.length > 30 ? `<p class="note">直近30日分を表示しています（記録は全部で${all.length}日分）。</p>` : '');
 }
 function renderSet() {
   const set = (id, v) => { const e = $(id); if (document.activeElement !== e) e.value = v; };
   set('ethAddr', S.ethAddr); set('btcAddr', S.btcAddr); set('stakedEth', S.stakedEth);
+  set('solAddr', S.solAddr); set('trxAddr', S.trxAddr); set('ltcAddr', S.ltcAddr);
   set('mBtc', S.manual.btc); set('mEth', S.manual.eth); set('mLink', S.manual.link);
   set('tBtc', S.target.btc); set('tEth', S.target.eth); set('tLink', S.target.link); set('tOther', S.target.other);
   const sum = S.target.btc + S.target.eth + S.target.link + S.target.other;
   $('tSum').innerHTML = sum === 100 ? '<span style="color:var(--ok)">合計 100%</span>' : `<span style="color:var(--warn)">合計 ${sum}%（100%にしてください）</span>`;
-  if (!$('others').childElementCount) $('others').innerHTML = S.others.map((o, i) => `<div class="orow"><span>${esc(o.sym)}</span><input data-oi="${i}" inputmode="decimal" value="${esc(o.q)}" aria-label="${esc(o.sym)}の枚数"></div>`).join('');
+  if (!$('others').contains(document.activeElement)) $('others').innerHTML = S.others.map((o, i) => {
+    const auto = isAuto(o), v = auto && C.bal.other ? C.bal.other[o.sym] : null;
+    return `<div class="orow"><span>${esc(o.sym)}</span>` + (auto
+      ? `<div class="autoq num">${v != null ? esc(qty(v, 6)) : '取得待ち'}<i>自動</i></div>`
+      : `<input data-oi="${i}" inputmode="decimal" value="${esc(o.q)}" aria-label="${esc(o.sym)}の枚数">`) + '</div>';
+  }).join('');
 }
 function renderTop(sn) {
   $('total').textContent = sn.total ? yen(sn.total) : '—';
   $('totalUsd').textContent = sn.usdTotal ? '≈ ' + usd(sn.usdTotal) : '';
   $('updated').textContent = C.t.last ? fmtTime(C.t.last) + ' 更新' : 'まだ取得していません';
+  const ch = dayChange(sn);
+  $('delta').innerHTML = ch
+    ? `<span class="num" style="color:${ch.diff >= 0 ? 'var(--ok)' : 'var(--warn)'}">${ch.diff >= 0 ? '+' : '−'}${esc(yen(Math.abs(ch.diff)))}（${ch.diff >= 0 ? '+' : '−'}${(Math.abs(ch.pct) * 100).toFixed(2)}%）</span><span>${esc(dayLabel(ch.from))} から</span>`
+    : (sn.total ? '<span>あすから前日比が出ます</span>' : '');
   $('chips').innerHTML = Object.keys(status).filter(k => status[k] !== 'skip').map(k => `<span class="chip ${status[k]}">${esc(k)}</span>`).join('');
   const n = [];
   if (!S.ethAddr && !S.btcAddr) n.push('設定でウォレットのアドレスを入れると、BTC・ETH・stLINKの枚数を自動で取ってきます。');
@@ -557,10 +695,11 @@ document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]'); if (g) show(g.dataset.go);
   const d = e.target.closest('[data-del]');
   if (d) {
-    if (d.dataset.armed) { S.history = S.history.filter(h => h.m !== d.dataset.del); save(); renderHist(); }
+    if (d.dataset.armed) { S.history = S.history.filter(h => h.d !== d.dataset.del); save(); renderHist(); }
     else { d.dataset.armed = 1; d.textContent = 'もう一度押すと削除'; setTimeout(() => { if (d.isConnected) { delete d.dataset.armed; d.textContent = '削除'; } }, 3000); }
   }
   const h = e.target.closest('[data-h]'); if (h) { S.hmode = h.dataset.h; save(); renderHist(); }
+  const hd = e.target.closest('[data-hd]'); if (hd) { S.hdays = +hd.dataset.hd; save(); renderHist(); }
   const a = e.target.closest('[data-amt]'); if (a) { S.monthly = Math.max(0, num(S.monthly) + num(a.dataset.amt)); save(); renderPlan(window._sn); }
 });
 $('refresh').addEventListener('click', refresh);
@@ -569,6 +708,9 @@ $('monthly').addEventListener('blur', () => { S.monthly = Math.floor(num(S.month
 const bind = (id, fn, refetch) => $(id).addEventListener('change', e => { fn(e.target.value.trim()); save(); refetch ? refresh() : render(); });
 bind('ethAddr', v => S.ethAddr = v, true);
 bind('btcAddr', v => S.btcAddr = v, true);
+bind('solAddr', v => S.solAddr = v, true);
+bind('trxAddr', v => S.trxAddr = v, true);
+bind('ltcAddr', v => S.ltcAddr = v, true);
 bind('stakedEth', v => S.stakedEth = num(v));
 bind('mBtc', v => S.manual.btc = num(v));
 bind('mEth', v => S.manual.eth = num(v));
@@ -576,13 +718,6 @@ bind('mLink', v => S.manual.link = num(v));
 [['tBtc', 'btc'], ['tEth', 'eth'], ['tLink', 'link'], ['tOther', 'other']].forEach(([id, k]) => bind(id, v => S.target[k] = Math.round(num(v))));
 $('others').addEventListener('change', e => { const i = e.target.dataset.oi; if (i != null) { S.others[i].q = num(e.target.value); save(); render(); } });
 $('stakes').addEventListener('change', e => { const k = e.target.dataset.ov; if (k) { const v = e.target.value.trim(); S.aprOverride[k] = v === '' ? null : num(v); save(); render(); } });
-$('saveRec').addEventListener('click', () => {
-  const sn = window._sn; if (!sn || !sn.total) { $('recMsg').textContent = '先に価格と残高を取得してください。'; return; }
-  const m = monthKey();
-  S.history = S.history.filter(h => h.m !== m);
-  S.history.push({m, total:Math.round(sn.total), r:{btc:+sn.r.btc.toFixed(4), eth:+sn.r.eth.toFixed(4), link:+sn.r.link.toFixed(4), other:+sn.r.other.toFixed(4)}, q:{btc:sn.q.btc, eth:sn.q.eth, link:sn.q.link}, at:Date.now()});
-  save(); $('recMsg').textContent = m.replace('-', '年') + '月の記録を保存しました。'; render();
-});
 $('expBtn').addEventListener('click', () => {
   $('backup').value = JSON.stringify({app:'triad', v:1, data:S});
   try { const blob = new Blob([$('backup').value], {type:'application/json'}); const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'triad-backup-' + monthKey() + '.json'; a.click(); } catch(e) {}
@@ -596,13 +731,16 @@ $('impBtn').addEventListener('click', () => {
   try {
     const j = JSON.parse($('backup').value);
     if (j.app !== 'triad' || !j.data) throw 0;
-    Object.assign(S, structuredClone(DEF), j.data); save(); $('others').innerHTML = '';
+    Object.assign(S, structuredClone(DEF), j.data); migrate(); save(); $('others').innerHTML = '';
     $('bkMsg').textContent = '読み込みました。'; refresh();
   } catch(e) { $('bkMsg').textContent = '読み込めませんでした。書き出した文字をそのまま貼り付けてください。'; }
 });
 
 show(S.view || 'home');
 refresh();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && (!C.t.last || Date.now() - C.t.last > 10 * 60e3)) refresh();
+});
 }
 </script>
 </body>
