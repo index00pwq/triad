@@ -3,7 +3,7 @@
 スマホで使う単一ファイルのPWA。GitHub Pages で公開している。
 
 - 公開URL: https://index00pwq.github.io/triad/
-- ファイル構成: `index.html`（HTML + CSS + JS を全部内包・ビルドなし）/ `manifest.webmanifest` / `icon-180.png` / `icon-512.png`
+- ファイル構成: `index.html`（HTML + CSS + JS を全部内包・ビルドなし）/ `sw.js`（オフライン用のService Worker）/ `manifest.webmanifest` / `icon-180.png` / `icon-512.png`
 
 ---
 
@@ -15,6 +15,7 @@
    - `DEF` と `OTHER_DEF` の初期値は必ず空文字か `0`。**実際の保有枚数を初期値として埋めない**
    - コミット前に必ず確認：`0x` から始まる40桁、BTC/LTC/SOL/TRXのアドレス、小数4桁以上の枚数リテラル、APIキー
 2. 単一ファイル構成を崩さない。npm・ビルドツール・外部JSライブラリを導入しない（フォントのみ Google Fonts）
+   - 例外は `sw.js` だけ。Service Worker は仕様上インラインにできないため、別ファイルにせざるを得ない。これ以外にJSファイルを増やさない
 3. `manifest.webmanifest` とアイコン2つは変更しない
 4. 目標比率・積立ロジック・デザイン方針を勝手に変えない
 5. 金色（gold / `#d4af37` 系）は使わない
@@ -85,7 +86,21 @@ aprOverride   {eth, link, sol, trx} 年率の手動上書き
 theme         'auto' | 'light' | 'dark'（既定は auto＝端末の設定に従う）
 haptic        更新時に振動させるか（既定 true）
 history       日次の記録（下記）
-view, hmode, hdays   表示状態
+view, hmode, hdays   表示状態（hdays は 30 / 90 / 0＝全部 / -1＝月末だけ）
+
+hide          金額を伏せているか（目のボタン）
+cur           'jpy' | 'usd' 表示通貨。USD換算は BTC の usd/jpy 比から出す
+sort          'value'（金額順）| 'fixed'（決め打ちの順）
+interval      自動更新の間隔（分）。0 でしない。許すのは 0/5/10/30/60 だけ
+buys          積立の実行記録 [{d, k, yen, q}]
+openCost      {btc,eth,link} の {yen, q}。記録を付け始める前から持っていた分の元本
+otherTarget   その他の中での目標比（{SOL:3, TRX:2, …} 合計100でなくてよい）
+gone          画面から消した組み込みコインの id
+addrName      {アドレス: 名前}。アドレスごとの覚え書き
+maskAddr      設定のアドレス欄を●で伏せるか
+bkAt          最後にバックアップした時刻
+lock          画面ロック {salt, hash, wa}。未設定なら null
+pcoin, pdays  価格グラフで見ているコインと期間
 ```
 
 ### `history` の1件（日次・自動）
@@ -96,6 +111,7 @@ total  その日の総資産（円）
 r      {btc, eth, link, other} 比率
 q      {btc, eth, link} 枚数
 sl     その日の stLINK 残高（自分の実績年率の計算に使う）
+sq     {eth, sol, trx} その日のステーク枚数（Rewards の累計に使う）
 at     記録した時刻
 ```
 
@@ -107,6 +123,7 @@ at     記録した時刻
 prices   CoinGecko の価格
 bal      {eth, stlink, btc, other:{SOL,TRX,AAVE,LTC,UNI,AVAX}, staked:{TRX}}
 apr      {eth, link, sol, trx, src}
+chart    価格グラフ {'<id>/<days>': {at, p:[{t, v}, …]}}。1時間キャッシュ
 t        各取得の最終時刻
 ```
 
@@ -152,7 +169,8 @@ fetchEth()     ethAddr から ETH残高 + stLINK残高
 fetchBtc()     btcAddr（複数可）から BTC残高を合算
 fetchOthers()  その他コインの残高。チェーンごとに分岐、1つでも失敗したら throw
 fetchApr()     ETH・stLINK・SOL・TRX の年率。12時間キャッシュ
-refresh()      上記をまとめて実行 → recordToday() → render()
+runJobs(keys, byUser)  指定したジョブだけ走らせる。失敗チップのタップで1つだけ取り直すのに使う
+refresh(byUser)  全部まとめて実行 → recordToday() → render()
 
 fromRaw(raw, dec)  16進/数値の生残高を小数に（decimals対応）
 VALID / oAddr / isAuto   チェーンごとのアドレス検証と、自動取得するかの判定
@@ -163,6 +181,18 @@ dayChange()    前日比
 ownApr()       自分のstLINK残高の増え方から年率を出す（下記）
 detail(k, sn)  配分タブの行を開いたときの内訳（メイン3銘柄は取得元ごと、その他は銘柄ごと）
 render*()      画面描画（renderTop / renderHome / renderPlan / renderStake / renderHist / renderSet）
+periods(sn)    1W / 1M / YTD / 最高値からの下落。窓の6割に満たない古さの記録しかなければその期間は出さない
+costOf(k)      元本と枚数（openCost + buys）
+recordBuy(sn)  いまの振り分けを buys に記録する。チェックが入っていれば manual にも足す
+etaMonths(sn)  いまのペースで目標比率に入るまでの月数（最大600か月で打ち切り）
+yearly()       年ごとの {start, end, inv, diff, gain, days}
+rewardsOf(get) ステークで増えた枚数の累計。1日あたり0.3%以内の増加だけ足す
+vsTarget()     ずっと目標比率だった場合との差。期間中の積立を実績から引いて比べる
+stackChart()   4分類を積み上げた面グラフ
+fetchChart(id, days)  CoinGecko の market_chart。約90点に間引いて1時間キャッシュ
+addrBad(k, v)  アドレスの形チェック（チェックサムまでは見ない）
+dl() / applyBackup() / markBackup()  バックアップのファイル保存・読み込み
+applyLock(on) / pinHash() / tryPin() / tryBio()  画面ロック
 migrate()      古い保存データの移行。起動時とバックアップ読み込み後に呼ぶ
 applyTheme()   S.theme から data-theme と theme-color を決める
 applyHaptic()  S.haptic から html.nohap を付け外しする
@@ -171,6 +201,10 @@ buzz(n) / tick()  振動（下記）
 ```
 
 画面は5タブ：Assets `home` / Plan `plan` / Stake `stake` / Trend `hist` / Settings `set`
+
+- Plan：Monthly Plan（振り分け）/ Buy Log（積立の記録）/ Cost & P/L（元本・評価額・平均取得単価）
+- Trend：Trend（推移・Share / Value / Stack、30D / 90D / All / 月末）/ Price（コイン別の価格）/ Rewards（ステークで増えた枚数）/ vs Target / Yearly
+- Settings：Display / Wallets / Manual Entry / Other Coins / Cost Basis / Target Mix / Haptics / Backup / Lock
 
 ステークタブは4つ：ETH（`S.stakedEth`・手入力）/ stLINK（`C.bal.stlink`・自動）/ SOL（`S.stakedSol`・手入力）/ TRX（`C.bal.staked.TRX`・自動）
 
@@ -186,6 +220,48 @@ Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。
 5. 7日に満たなければ DefiLlama の値を使う
 
 手動上書き（`aprOverride`）があれば、それが最優先。
+
+---
+
+## あとから足した機能と、その落とし穴
+
+### 表示まわり
+
+- **金額を伏せる（`S.hide`）** — 目のボタン。`mny()` が `¥•••••` を返すようになる。**金額を出す所は必ず `mny()` を通すこと。** `yen()` を直に呼ぶと伏せても見えてしまう
+- **USD表示（`S.cur`）** — 総額をタップでも切り替わる。レートは BTC の `usd / jpy` から出しているので、**価格が未取得だと換算できない**（`rate()` が 0 を返すので円のまま出す）
+- **相対時刻（`ago()` / `agoW()`）** — 「たった今に更新」にならないよう、助詞は `agoW(t, '更新')` で付け分ける。`ago()` の戻り値に直接 `'に更新'` を足さないこと
+- **失敗チップのタップで再取得** — `JOBS` に日本語キーで登録してある。`runJobs(['価格'])` のようにキー名で呼ぶので、キーを変えたらチップ側も変わる
+
+### 記録と損益
+
+- **積立の記録（`S.buys`）** — Plan の「買った」ボタンで、いまの振り分けをそのまま記録する。チェックを入れておくと `S.manual` にも枚数を足す（取引所で買った場合）
+- **元本（`costOf`）** — `S.openCost`（記録を付ける前から持っていた分）＋ `S.buys`。**openCost を入れてもらわないと損益が過大に出る**ので、記録枚数と実際の保有が1%以上ずれていたら警告を出している
+- **`vsTarget()` の前提** — BTC・ETH・LINK の価格は `total × r[k] ÷ q[k]` で記録から逆算している。その他は値動きなしとみなす。実績には期間中の積立が入っているので、それを引いてから比べる。**あくまで試算なので、画面にも前提を書いてある。消さないこと**
+- **`rewardsOf()`** — `ownApr()` と同じ 0〜+0.3%/日 の考え方。ETHとSOLのステーク枚数は手入力なので、ユーザーが更新したときしか増えない（画面にもそう書いてある）
+- **記録の手動追加・修正** — 同じ日付は上書き。既存の日を直すときは比率をそのままに、枚数だけ金額の比で伸縮させる。新規なら今の比率を使う
+
+### 入力
+
+- **貼り付けボタン** — `navigator.clipboard.readText()`。**権限が無いと例外が出る**ので、必ず catch して「長押しで貼り付けてください」と出す
+- **アドレスの形チェック（`addrBad`）** — 正規表現だけ。チェックサムは見ないので「たぶん違う」までしか言わない。文面も断定を避けてある
+- **アドレスを伏せる（`S.maskAddr`）** — `-webkit-text-security:disc`。`type="password"` にすると iOS がパスワード管理を出してくるので使わない
+- **コインの追加・削除** — 追加は `custom:true` を付ける。組み込みコインを消すと `S.gone` に入り、`migrate()` が次回以降も復活させない。**`migrate()` は `OTHER_DEF` を正としつつ、`custom` なものと保存済みの枚数を引き継ぐ。ここを壊すとユーザーが入れた枚数が消える**
+- **行の中で手入力を直す** — `data-mk` の付いた `<input>`。内訳の中なので、`[data-row]` のクリックハンドラの先頭で `.det input` を除外している（入れないと入力欄をタップした瞬間に行が閉じる）
+
+### 守り
+
+- **オフライン（`sw.js`）** — ネット優先・失敗したらキャッシュ。「開き直せば最新になる」性質を保つため、キャッシュ優先にはしない。**外部API とフォントは素通し**（オリジンが違うものには触らない）。ページは `?xxx` を外して1つだけ入れる
+- **`navigator.storage.persist()`** — 起動時に1回だけ頼む。iOSの7日ルールはホーム画面アプリなら対象外だが、容量が逼迫したときの削除は別なので、これが効いていると安心
+- **バックアップ** — ファイル保存・読み込み・CSV書き出し。CSV は Excel 向けに `﻿`（BOM）を先頭に付ける。30日バックアップしていないと Assets に催促が出る
+- **画面ロック（`S.lock`）** — 暗証番号は `SHA-256(salt + ':' + pin)` だけ保存する。Face ID / Touch ID は WebAuthn のプラットフォーム認証器で、**署名の検証はしていない**（サーバがないため）。あくまで端末の持ち主確認で、暗号の鍵ではない。**暗証番号は常に使えるままにしておくこと**（生体が使えない端末で開けなくなる）
+  - `.lockv` は `display:grid` なので、`[hidden]` を効かせるために `.lockv[hidden]{display:none}` が要る。消すとロック解除後も画面が残る
+  - 5分以上アプリを離れて戻ると、もう一度聞く
+
+### できないこと（調べた上で見送ったもの）
+
+- **QRコードでアドレスを読む** — `BarcodeDetector` が iOS で使えない（17以降フラグのみ、18以降は壊れている）。WASMのライブラリが要るので単一ファイル構成と両立しない
+- **価格アラートの通知** — iOSのWeb Pushはホーム画面アプリなら動くが、プッシュを送るサーバが要る。アドレスをサーバに預けることになるので見送り
+- **取引所との自動連携** — APIキーが要るので、ルール6に反する
 
 ---
 
@@ -245,3 +321,5 @@ Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。
 7. 古い `triad.v1` が残っている状態でも `migrate()` が吸収する
 8. 目標比率と積立ロジック（売らない・1,000円単位・その他は対象外）が変わっていない
 9. **ライトとダークの両方**で見た（色を直書きしていないか）
+10. `sw.js` を変えたら、キャッシュ名 `CACHE` を上げたか（上げないと古いファイルが残る）
+11. 画面ロックを掛けた状態で開き直して、暗証番号で開けることを確かめた（開けなくなると詰む）
