@@ -83,6 +83,7 @@ target        {btc:30, eth:20, link:40, other:10}
 monthly       毎月の積立額
 aprOverride   {eth, link, sol, trx} 年率の手動上書き
 theme         'auto' | 'light' | 'dark'（既定は auto＝端末の設定に従う）
+haptic        更新時に振動させるか（既定 true）
 history       日次の記録（下記）
 view, hmode, hdays   表示状態
 ```
@@ -164,6 +165,7 @@ detail(k, sn)  配分タブの行を開いたときの内訳（メイン3銘柄�
 render*()      画面描画（renderTop / renderHome / renderPlan / renderStake / renderHist / renderSet）
 migrate()      古い保存データの移行。起動時とバックアップ読み込み後に呼ぶ
 applyTheme()   S.theme から data-theme と theme-color を決める
+buzz(n) / tick()  振動（下記）
 #ptr のブロック  引っ張って更新（touchstart / touchmove / touchend）
 ```
 
@@ -198,7 +200,16 @@ Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。
 - 見出しは Cormorant Garamond、数字は Inter、日本語の本文は Noto Sans JP
 - **画面のラベルは英字・控えめ**（Assets / Plan / Stake / Trend / Settings、カード見出しも Allocation・Monthly Plan など）。説明文と入力欄のラベルは日本語のまま
 - スマホ前提。タップ領域は最低 44〜52px
-- **更新は引っ張って更新（pull to refresh）。** いちばん上で下に引くと `#ptr` のピルが出て、64px 超えて離すと `refresh()` が走る。ヘッダーの更新ボタンはPCと支援技術のために残してある（`#refresh` の `disabled` を二重起動の防止にも使っている）
+- **更新は引っ張って更新（pull to refresh）。** いちばん上で下に引くと `#ptr` のピルが出て、64px 超えて離すと `refresh(true)` が走る。ヘッダーの更新ボタンはPCと支援技術のために残してある（`#refresh` の `disabled` を二重起動の防止にも使っている）
+
+### 振動（`buzz()` / `tick()`）
+
+- 鳴らすのは**ユーザーが自分で更新したときだけ**。`refresh(byUser)` の `byUser` が真のときに、成功なら1回、1つでも失敗していたら2回。起動時・復帰時・設定変更後の自動更新では鳴らさない
+- 引っ張って更新で**しきい値（64px）を超えた瞬間にも1回**鳴らす（「離していい」の合図）。超えている間は連打せず、戻すと再度鳴らせる
+- Androidは `navigator.vibrate`。**iPhoneのSafariは振動APIを持っていない**ので、`<input type="checkbox" switch>` を作って `<label>` ごとクリックし、iOSが出す触覚フィードバックを借りる。要素はすぐ捨てる
+  - iOS 17.4〜26.4 で動く報告があるが、**26.5 で塞がれたという報告もある**。動かない端末では黙って何も起きないだけ。「できたら鳴る」おまけなので、ここが失敗しても他の処理を止めないこと
+  - 実際に鳴るかは端末でしか分からないので、設定の Haptics カードに「試す」ボタンを置いてある。これは `S.haptic` がオフでも鳴らす（確認用のため）
+  - タッチ操作の最中に呼ぶほうが鳴りやすい。更新完了時の振動は、通信に時間がかかるとiOS側の user activation が切れて無視されることがある
 
 ---
 

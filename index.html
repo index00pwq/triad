@@ -262,6 +262,13 @@ textarea{min-height:96px;font-size:13px}
     <div class="sum" id="tSum"></div>
   </div>
   <div class="card">
+    <h2>Haptics</h2>
+    <p class="lead">更新が終わったときに、軽く振動させます。iPhoneのSafariは振動の仕組みを正式には用意していないので、iOSのバージョンによっては反応しません。下の「試す」で今すぐ確かめられます。マナーモードや低電力モードでも鳴らないことがあります。</p>
+    <div class="seg" role="tablist"><button data-hp="1">On</button><button data-hp="0">Off</button></div>
+    <button class="btn sm" id="hapTest" style="margin-left:8px">試す</button>
+    <p class="note" id="hapMsg"></p>
+  </div>
+  <div class="card">
     <h2>Backup</h2>
     <p class="lead">機種変更やブラウザのデータ削除に備えて、設定と記録を書き出せます。</p>
     <div class="step"><button class="btn" id="expBtn">書き出す</button><button class="btn" id="copyBtn">コピー</button><button class="btn" id="impBtn">読み込む</button></div>
@@ -326,7 +333,7 @@ const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
   stakedEth:0, stakedSol:0, manual:{btc:0, eth:0, link:0},
   others:OTHER_DEF, target:{btc:30, eth:20, link:40, other:10}, monthly:10000,
   aprOverride:{eth:null, link:null, sol:null, trx:null},
-  history:[], view:'home', hmode:'pct', hdays:90, theme:'auto'};
+  history:[], view:'home', hmode:'pct', hdays:90, theme:'auto', haptic:true};
 
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ? Object.assign(structuredClone(d), v) : structuredClone(d); } catch(e) { return structuredClone(d); } };
 const S = load(KEY, DEF);
@@ -368,6 +375,7 @@ function migrate() {
   if (!S.aprOverride || typeof S.aprOverride !== 'object') S.aprOverride = {};
   STAKE_KEYS.forEach(k => { if (!(k in S.aprOverride)) S.aprOverride[k] = null; });
   if (['auto', 'light', 'dark'].indexOf(S.theme) < 0) S.theme = 'auto';
+  S.haptic = S.haptic !== false;
 }
 migrate(); save();
 
@@ -521,7 +529,31 @@ async function fetchOthers() {
 }
 
 const status = {};
-async function refresh() {
+/* 更新できたときに軽く振動させる。
+   AndroidはWeb標準の navigator.vibrate が使える。
+   iPhoneのSafariは振動APIを持っていないので、スイッチ型チェックボックス
+   （<input type=checkbox switch>）をタップしたときにiOSが出す触覚フィードバックを借りる。
+   iOS 17.4〜26.4で動くという報告があり、塞がれている端末では黙って何も起きないだけ。
+   「できたら鳴る」おまけなので、ここが失敗しても他の処理は止めないこと */
+function tick() {
+  try {
+    const l = document.createElement('label'), i = document.createElement('input');
+    i.type = 'checkbox'; i.setAttribute('switch', '');
+    l.appendChild(i); l.setAttribute('aria-hidden', 'true');
+    l.style.cssText = 'position:fixed;top:0;left:-9999px;width:1px;height:1px;opacity:0;pointer-events:none';
+    document.body.appendChild(l);
+    l.click();
+    document.body.removeChild(l);
+  } catch(e) {}
+}
+function buzz(n) {
+  if (!S.haptic) return;
+  n = n || 1;
+  if (navigator.vibrate) { try { if (navigator.vibrate(n > 1 ? [20, 90, 20] : 20)) return; } catch(e) {} }
+  for (let i = 0; i < n; i++) setTimeout(tick, i * 120);
+}
+
+async function refresh(byUser) {
   const b = $('refresh'); b.classList.add('spin'); b.disabled = true;
   const jobs = {価格:fetchPrices, ETH:fetchEth, BTC:fetchBtc, その他:fetchOthers, 年率:fetchApr};
   const res = await Promise.allSettled(Object.values(jobs).map(f => f()));
@@ -530,6 +562,7 @@ async function refresh() {
   b.classList.remove('spin'); b.disabled = false;
   recordToday(snapshot());
   render();
+  if (byUser) buzz(Object.values(status).indexOf('ng') >= 0 ? 2 : 1);
 }
 
 /* ---------- portfolio math ---------- */
@@ -776,6 +809,7 @@ function renderSet() {
   set('ethAddr', S.ethAddr); set('btcAddr', S.btcAddr); set('stakedEth', S.stakedEth);
   set('solAddr', S.solAddr); set('trxAddr', S.trxAddr); set('ltcAddr', S.ltcAddr);
   set('stakedSol', S.stakedSol);
+  document.querySelectorAll('[data-hp]').forEach(b => b.classList.toggle('on', (b.dataset.hp === '1') === (S.haptic !== false)));
   set('mBtc', S.manual.btc); set('mEth', S.manual.eth); set('mLink', S.manual.link);
   set('tBtc', S.target.btc); set('tEth', S.target.eth); set('tLink', S.target.link); set('tOther', S.target.other);
   const sum = S.target.btc + S.target.eth + S.target.link + S.target.other;
@@ -827,13 +861,19 @@ document.addEventListener('click', e => {
   if (rw) { const k = rw.dataset.row; openRow.has(k) ? openRow.delete(k) : openRow.add(k); if (window._sn) renderHome(window._sn); }
   const h = e.target.closest('[data-h]'); if (h) { S.hmode = h.dataset.h; save(); renderHist(); }
   const hd = e.target.closest('[data-hd]'); if (hd) { S.hdays = +hd.dataset.hd; save(); renderHist(); }
+  const hp = e.target.closest('[data-hp]');
+  if (hp) { S.haptic = hp.dataset.hp === '1'; save(); renderSet(); if (S.haptic) buzz(1); }
   const a = e.target.closest('[data-amt]'); if (a) { S.monthly = Math.max(0, num(S.monthly) + num(a.dataset.amt)); save(); renderPlan(window._sn); }
 });
 document.addEventListener('keydown', e => {
   const rw = e.target.closest && e.target.closest('[data-row]');
   if (rw && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rw.click(); }
 });
-$('refresh').addEventListener('click', refresh);
+$('refresh').addEventListener('click', () => refresh(true));
+$('hapTest').addEventListener('click', () => {
+  const was = S.haptic; S.haptic = true; buzz(1); S.haptic = was;
+  $('hapMsg').textContent = was ? '鳴らしてみました。何も感じなければ、このiPhoneでは使えません。' : '今はオフですが、鳴らしてみました。';
+});
 $('monthly').addEventListener('input', e => { S.monthly = num(e.target.value); save(); renderPlan(window._sn); });
 $('monthly').addEventListener('blur', () => { S.monthly = Math.floor(num(S.monthly) / 1000) * 1000; save(); renderPlan(window._sn); });
 const bind = (id, fn, refetch) => $(id).addEventListener('change', e => { fn(e.target.value.trim()); save(); refetch ? refresh() : render(); });
@@ -887,9 +927,9 @@ applyTheme();
 /* ---------- 引っ張って更新 ---------- */
 {
   const el = $('ptr'), txt = $('ptrTxt'), TRIG = 64, MAX = 96;
-  let y0 = 0, on = false, v = 0;
+  let y0 = 0, on = false, v = 0, armed = false;
   const put = p => { el.style.transform = 'translateY(' + p + 'px)'; el.style.opacity = Math.min(1, p / 36); };
-  const reset = () => { on = false; v = 0; put(0); };
+  const reset = () => { on = false; v = 0; armed = false; put(0); };
   addEventListener('touchstart', e => {
     if (e.touches.length !== 1 || window.scrollY > 0 || $('refresh').disabled) { on = false; return; }
     y0 = e.touches[0].clientY; on = true; v = 0;
@@ -901,13 +941,15 @@ applyTheme();
     v = Math.min(MAX, d * 0.5);
     put(v);
     txt.textContent = v >= TRIG ? '離して更新' : '引っ張って更新';
+    if (v >= TRIG && !armed) { armed = true; buzz(1); }
+    if (v < TRIG) armed = false;
     if (e.cancelable) e.preventDefault();
   }, {passive:false});
   const go = () => {
     if (!on) return;
     const fire = v >= TRIG;
     on = false;
-    if (fire) { txt.textContent = '更新中…'; put(40); refresh().then(reset, reset); }
+    if (fire) { txt.textContent = '更新中…'; put(40); refresh(true).then(reset, reset); }
     else reset();
   };
   addEventListener('touchend', go, {passive:true});
