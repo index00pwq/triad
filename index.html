@@ -173,7 +173,7 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
   </div>
   <div class="card">
     <h2>Unit Prices</h2>
-    <p class="lead">1枚あたりの値段です。右の数字はこの24時間での動き。</p>
+    <p class="lead">1枚あたりの値段です。右の数字はこの24時間での動き。行をタップすると、そのコインの値動きが出ます。</p>
     <div id="upxrows"></div>
   </div>
 </section>
@@ -186,7 +186,30 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
 .pxrow .p{font:500 19px Inter,sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .pxrow .ch{font:400 13px Inter,sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;min-width:58px}
 .pxnote{font-size:12px;color:var(--mute);margin-top:12px}
+.pxrow[data-px]{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pxrow[data-px]:focus-visible{outline:2px solid var(--ink);outline-offset:4px;border-radius:8px}
+.pxrow .go{color:var(--faint);font-size:15px;margin-left:7px;line-height:1}
+/* コインをタップしたときに出るチャート画面 */
+.back{display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 14px 0 10px;margin:-4px 0 10px -10px;border:0;border-radius:99px;background:transparent;color:var(--mute);font:500 12px Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.back:active{background:var(--soft)}
+.pxbig{font:500 38px Inter,sans-serif;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:10px}
+.pxch{font:500 14px Inter,sans-serif;font-variant-numeric:tabular-nums;margin-top:8px}
+.pxsub{font-size:12px;color:var(--mute);margin-top:18px}
 </style>
+
+<section class="view" id="v-px">
+  <div class="card">
+    <button class="back" id="pxBack">← Assets</button>
+    <h2 id="pxTitle">—</h2>
+    <div class="pxbig num" id="pxBig">—</div>
+    <div class="pxch num" id="pxCh"></div>
+    <div class="seg" role="tablist"><button data-pd="30">30D</button><button data-pd="90">90D</button><button data-pd="365">1Y</button></div>
+    <div class="hfig"><svg id="psvg" role="img" aria-label="価格のグラフ"></svg></div>
+    <p class="note" id="pnote"></p>
+    <p class="pxsub">ほかのコイン</p>
+    <div class="seg" id="pcoins" role="tablist"></div>
+  </div>
+</section>
 
 <style>
 .amt{display:flex;align-items:center;gap:10px;margin-top:16px}
@@ -294,14 +317,6 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
       <div class="step"><button class="btn sm" id="hSave">保存</button></div>
       <p class="note">同じ日付があれば上書きします。比率は、その日の記録があればそのまま、なければ今の比率を使います。一覧の金額をタップすると、ここに読み込みます。</p>
     </details>
-  </div>
-  <div class="card">
-    <h2>Price</h2>
-    <p class="lead">コインごとの値動きです（CoinGecko・円）。開いたときだけ取りにいきます。</p>
-    <div class="seg" id="pcoins" role="tablist"></div>
-    <div class="seg" role="tablist"><button data-pd="30">30D</button><button data-pd="90">90D</button><button data-pd="365">1Y</button></div>
-    <div class="hfig"><svg id="psvg" role="img" aria-label="価格のグラフ"></svg></div>
-    <p class="note" id="pnote"></p>
   </div>
   <div class="card">
     <h2>Rewards</h2>
@@ -659,6 +674,8 @@ function migrate() {
   if (!S.otherTarget || typeof S.otherTarget !== 'object') S.otherTarget = {};
   if (!S.addrName || typeof S.addrName !== 'object') S.addrName = {};
   S.maskAddr = S.maskAddr === true;
+  /* チャート画面はタブではないので覚えない。開き直したら Assets から */
+  if (!['home', 'plan', 'stake', 'hist', 'set'].includes(S.view)) S.view = 'home';
   S.bkAt = +S.bkAt || 0;
   if (S.lock && !(S.lock.salt && S.lock.hash)) S.lock = null;
   /* 記録にステーク枚数が無い古い行でも落ちないように */
@@ -1102,18 +1119,21 @@ function renderHome(sn) {
   }).join('');
   renderUpx(sn);
 }
-/* 1枚あたりの値段の一覧。BTC・ETH・LINK と、枚数が入っているその他のコイン */
+/* 1枚あたりの値段の一覧。BTC・ETH・LINK と、枚数が入っているその他のコイン。
+   行をタップするとチャート画面（v-px）に切り替わる */
 function renderUpx(sn) {
   const P = C.prices || {};
   const list = MAIN.map(c => ({id:c.cg, sym:c.sym, col:c.color}))
     .concat((sn.others || []).filter(o => o.q > 0 && o.p > 0).map(o => ({id:o.id, sym:o.sym, col:'var(--other)'})))
     .filter(c => P[c.id] && P[c.id].jpy > 0);
+  pxList = list;
   const some24 = list.some(c => isFinite(P[c.id].jpy_24h_change));
   $('upxrows').innerHTML = list.length
     ? list.map(c => {
         const ch = P[c.id].jpy_24h_change, has = typeof ch === 'number' && isFinite(ch);
-        return `<div class="pxrow"><span class="dot" style="background:${c.col}"></span>
-          <div class="sym">1 ${esc(c.sym)}</div>
+        return `<div class="pxrow" data-px="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(c.sym)}の値動きを見る">
+          <span class="dot" style="background:${c.col}"></span>
+          <div class="sym">${esc(c.sym)}<span class="go" aria-hidden="true">›</span></div>
           <div class="p num">${esc(upx(P[c.id].jpy))}</div>
           <div class="ch num" style="color:${has ? (ch >= 0 ? 'var(--ok)' : 'var(--warn)') : 'var(--mute)'}">${has ? (ch >= 0 ? '+' : '−') + Math.abs(ch).toFixed(1) + '%' : '—'}</div></div>`;
       }).join('') + (some24 ? '' : '<p class="pxnote">24時間の動きは、次に下に引いて更新したときから出ます。</p>')
@@ -1291,7 +1311,7 @@ function renderHist() {
   if (+S.hdays === -1) { const last = {}; all.forEach(h => last[h.d.slice(0, 7)] = h); H = Object.keys(last).sort().map(m => last[m]); }
   else H = +S.hdays > 0 ? all.slice(-S.hdays) : all;
   const svg = $('hsvg');
-  renderRewards(); renderVs(); renderYearly(); renderPrice(); renderLock();
+  renderRewards(); renderVs(); renderYearly(); renderLock();
   if (!H.length) { svg.innerHTML = ''; $('hleg').innerHTML = ''; $('hlist').innerHTML = '<p class="empty">まだ記録がありません。更新すると、その日の資産額が自動で記録されます。</p>'; return; }
   const xs = H.map(h => dayLabel(h.d));
   $('hleg').innerHTML = S.hmode === 'val' ? '' : KEYS.map(k => `<b style="font-weight:500;color:${COL[k]}">● <i style="font-style:normal;color:var(--mute)">${LBL[k]}</i></b>`).join('');
@@ -1309,10 +1329,11 @@ function renderHist() {
     <span class="q num" style="grid-column:1/4;font-size:12px;color:var(--mute)">${KEYS.map(k => LBL[k] + ' ' + pct(h.r[k])).join('　')}</span></div>`; }).join('') + (H.length > 30 ? `<p class="note">直近30件を表示しています（この期間に${H.length}件、記録は全部で${all.length}日分）。</p>` : '');
 }
 /* 価格グラフ。Trendタブを開いているときだけ取りにいき、1時間はキャッシュを使う */
+/* Unit Prices で最後に出した一覧。チャート画面の「ほかのコイン」もこれに合わせる */
+let pxList = [];
 function priceCoins() {
-  const out = MAIN.map(c => ({id:c.cg, sym:c.sym, c:c.color}));
-  (S.others || []).forEach(o => { if (num(o.q) > 0 && o.id) out.push({id:o.id, sym:o.sym, c:'var(--other)'}); });
-  return out;
+  if (pxList.length) return pxList;
+  return MAIN.map(c => ({id:c.cg, sym:c.sym, col:c.color}));
 }
 async function fetchChart(id, days) {
   if (!C.chart) C.chart = {};
@@ -1331,20 +1352,30 @@ let pBusy = '';
 function renderPrice() {
   const list = priceCoins();
   if (!list.some(c => c.id === S.pcoin)) S.pcoin = list[0].id;
+  const me = list.find(c => c.id === S.pcoin) || list[0];
+  const P = C.prices || {}, now0 = (P[S.pcoin] && P[S.pcoin].jpy) || 0, ch24 = P[S.pcoin] && P[S.pcoin].jpy_24h_change;
+  $('pxTitle').textContent = me.sym;
+  $('pxBig').textContent = now0 ? upx(now0) : '—';
+  const h24 = typeof ch24 === 'number' && isFinite(ch24);
+  $('pxCh').textContent = h24 ? '24時間で ' + (ch24 >= 0 ? '+' : '−') + Math.abs(ch24).toFixed(1) + '%' : '';
+  $('pxCh').style.color = h24 ? (ch24 >= 0 ? 'var(--ok)' : 'var(--warn)') : 'var(--mute)';
   $('pcoins').innerHTML = list.map(c => `<button data-pc="${esc(c.id)}"${c.id === S.pcoin ? ' class="on"' : ''}>${esc(c.sym)}</button>`).join('');
   document.querySelectorAll('[data-pd]').forEach(b => b.classList.toggle('on', +b.dataset.pd === +S.pdays));
   const key = S.pcoin + '/' + S.pdays, hit = C.chart && C.chart[key], svg = $('psvg'), note = $('pnote');
   if (hit) {
     const p = hit.p, now = p[p.length - 1].v, first = p[0].v, df = first ? (now - first) / first * 100 : 0;
     lineChart(svg, [{y:p.map(x => x.v), c:'var(--ink)', fill:true}], {x:p.map(x => dayLabel(new Date(x.t).toISOString().slice(0, 10))), fy:v => v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : Math.round(v).toLocaleString('ja-JP')});
-    note.innerHTML = `いま ${yen(now)}　この期間で <b style="font-weight:600;color:${df >= 0 ? 'var(--ok)' : 'var(--warn)'}">${df >= 0 ? '+' : '−'}${Math.abs(df).toFixed(1)}%</b>　${esc(agoW(hit.at, '取得'))}`;
+    /* 「いま」は上の大きい数字で出しているのでここでは繰り返さない。
+       グラフのデータは円だけなので、ドル表示のときはそのむねを添える */
+    note.innerHTML = `この期間で <b style="font-weight:600;color:${df >= 0 ? 'var(--ok)' : 'var(--warn)'}">${df >= 0 ? '+' : '−'}${Math.abs(df).toFixed(1)}%</b>　${esc(agoW(hit.at, '取得'))}` +
+      (S.cur === 'usd' ? '　グラフの目盛りは円です' : '');
   } else {
     svg.innerHTML = '';
     note.textContent = pBusy === key ? '取りにいっています…' : '読み込めませんでした。コインをもう一度えらぶと再取得します。';
   }
-  if (S.view === 'hist' && !hit && pBusy !== key) {
+  if (S.view === 'px' && !hit && pBusy !== key) {
     pBusy = key; note.textContent = '取りにいっています…';
-    fetchChart(S.pcoin, S.pdays).catch(() => {}).then(() => { pBusy = ''; if (S.view === 'hist') renderPrice(); });
+    fetchChart(S.pcoin, S.pdays).catch(() => {}).then(() => { pBusy = ''; if (S.view === 'px') renderPrice(); });
   }
 }
 function renderRewards() {
@@ -1519,13 +1550,15 @@ function renderTop(sn) {
 }
 function render() {
   const sn = snapshot();
-  renderTop(sn); renderHome(sn); renderPlan(sn); renderPL(sn); renderStake(sn); renderHist(); renderSet();
+  renderTop(sn); renderHome(sn); renderPlan(sn); renderPL(sn); renderStake(sn); renderHist(); renderPrice(); renderSet();
   window._sn = sn;
 }
 function show(v) {
   S.view = v; save();
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v));
-  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
+  /* チャート画面はタブを持たないので、来た道の Assets を点けておく */
+  const tv = v === 'px' ? 'home' : v;
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === tv));
   window.scrollTo(0, 0); render();
 }
 
@@ -1558,6 +1591,7 @@ document.addEventListener('click', e => {
   if (rw) { const k = rw.dataset.row; openRow.has(k) ? openRow.delete(k) : openRow.add(k); if (window._sn) renderHome(window._sn); }
   const h = e.target.closest('[data-h]'); if (h) { S.hmode = h.dataset.h; save(); renderHist(); }
   const hd = e.target.closest('[data-hd]'); if (hd) { S.hdays = +hd.dataset.hd; save(); renderHist(); }
+  const px = e.target.closest('[data-px]'); if (px) { S.pcoin = px.dataset.px; save(); show('px'); }
   const pc = e.target.closest('[data-pc]'); if (pc) { S.pcoin = pc.dataset.pc; save(); renderPrice(); }
   const pd = e.target.closest('[data-pd]'); if (pd) { S.pdays = +pd.dataset.pd; save(); renderPrice(); }
   /* 透明ラベルのタップ。本物のボタンの代わりにここで動かす（上のコメント【A】） */
@@ -1578,9 +1612,10 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-amt]'); if (a) { S.monthly = Math.max(0, num(S.monthly) + num(a.dataset.amt)); save(); renderPlan(window._sn); }
 });
 document.addEventListener('keydown', e => {
-  const rw = e.target.closest && e.target.closest('[data-row]');
+  const rw = e.target.closest && e.target.closest('[data-row],[data-px]');
   if (rw && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rw.click(); }
 });
+$('pxBack').addEventListener('click', () => show('home'));
 $('maskBtn').addEventListener('click', () => { S.maskAddr = !S.maskAddr; save(); renderSet(); });
 /* 貼り付け。クリップボードが読めない端末では、そのむねを出すだけ */
 document.addEventListener('click', async e => {
