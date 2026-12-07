@@ -100,7 +100,8 @@ addrName      {アドレス: 名前}。アドレスごとの覚え書き
 maskAddr      設定のアドレス欄を●で伏せるか
 bkAt          最後にバックアップした時刻
 lock          画面ロック {salt, hash, wa}。未設定なら null
-pcoin, pdays  価格グラフで見ているコインと期間
+pcoin, pdays  価格グラフで見ているコインと期間（pdays は 1 / 7 / 30 / 90 / 180 / 365 のどれか。既定 30）
+pxTip         一度でも横スワイプしたら true。以後チャート下の案内を出さない
 ```
 
 ### `history` の1件（日次・自動）
@@ -183,7 +184,9 @@ detail(k, sn)  配分タブの行を開いたときの内訳（メイン3銘柄�
 upx(v)         1枚あたりの値段の書式。桁に合わせて小数点を変える（100以上0、1以上2、0.01以上4、それ以下8）
 renderUpx(sn)  Assets タブの Unit Prices。1枚あたりの値段と 24h 変化率。出した一覧を pxList に残す
 renderPrice()  チャート画面（v-px）。Unit Prices の行をタップすると開く
-priceCoins()   チャート画面の「ほかのコイン」。pxList があればそれを使うので Unit Prices と必ず一致する
+priceCoins()   チャート画面で横にめくれるコインの並び。pxList があればそれを使うので Unit Prices と必ず一致する
+stepCoin(d)    隣のコインへ。端までいったら反対側に回る。横スワイプと矢印キーから呼ぶ
+#pxFig のブロック  チャートの横スワイプ（touchstart / touchmove / touchend）
 render*()      画面描画（renderTop / renderHome / renderPlan / renderStake / renderHist / renderSet）
 periods(sn)    1W / 1M / YTD / 最高値からの下落。窓の6割に満たない古さの記録しかなければその期間は出さない
 costOf(k)      元本と枚数（openCost + buys）
@@ -206,9 +209,7 @@ buzz(n) / tick()  振動（下記）
 
 画面は5タブ：Assets `home` / Plan `plan` / Stake `stake` / Trend `hist` / Settings `set`
 
-これに加えて、タブを持たない画面が1つある：**チャート画面 `px`（`#v-px`）**。Unit Prices の行をタップすると `show('px')` で切り替わる。下のタブは来た道の Assets を点けておき（`show()` の `tv`）、**`migrate()` で `S.view` に `px` を残さない**ので、開き直すと Assets に戻る
-
-- Assets：Allocation（輪と内訳）/ Unit Prices（1枚あたりの値段。行をタップするとチャート画面へ）
+- Assets：Allocation（輪と内訳）/ Unit Prices（1枚あたりの値段。行をタップするとチャート画面へ。**この並びがそのままチャート画面の横スワイプの順番になる**）
 - Plan：Monthly Plan（振り分け）/ Buy Log（積立の記録）/ Cost & P/L（元本・評価額・平均取得単価）
 - Trend：Trend（推移・Share / Value / Stack、30D / 90D / All / 月末）/ Rewards（ステークで増えた枚数）/ vs Target / Yearly
 - Settings：4つのカテゴリ（`<details class="grp">`）に畳んである。**既定は全部閉じている**
@@ -219,6 +220,17 @@ buzz(n) / tick()  振動（下記）
 
   中のカードは `<section class="sub">` で、見出しは `<h3>`。**閉じていても DOM には居る**ので `renderSet()` はそのまま動く。開閉は保存しない（起動時はいつも畳まれている／使っている間は開いたまま）。
   Assets の案内から飛ぶボタンは `data-go="set" data-open="g-hold"` のように書くと、そのカテゴリを開いてスクロールする。
+
+これに加えて、タブを持たない画面が1つある：**チャート画面 `px`（`#v-px`）**。Unit Prices の行をタップすると `show('px')` で切り替わる。下のタブは来た道の Assets を点けておき（`show()` の `tv`）、**`migrate()` で `S.view` に `px` を残さない**ので、開き直すと Assets に戻る
+
+チャート画面の中身は**トレーディングビュー式**。ボタンを並べず、横の動きで切り替える
+
+- **コインはチャートを横スワイプ**して変える（`stepCoin()`）。いま何枚目かは見出しの右の点（`#pxDots`）だけで示す。端までいくと反対側に回る。PCと支援技術のために左右矢印キーでも変えられる
+- **期間は 日 / 週 / 月 / 3ヶ月 / 6ヶ月 / 年**（`data-pd` = 1 / 7 / 30 / 90 / 180 / 365）。`.pxseg` は幅が足りなければ横にスライドする帯。選んでいるものは `renderPrice()` が `scrollLeft` を直に入れて中央に寄せる（`scrollIntoView` は縦にも動いてしまうので使わない）
+- **チャートを見ている間は総資産額を出さない**。`show()` が `<html>` に `pxv` を付け、`html.pxv .hero{display:none}` で消す
+- 横スワイプの当たり判定は `#pxFig` に直接付けてある。**縦に動いている間は何もしない**（最初の10pxで軸を決めて `lock` に持つ）ので、引っ張って更新とページのスクロールはそのまま使える。横と決まったときだけ `stopPropagation()` して `#ptr` に渡さない。**`.pxfig` の `touch-action:pan-y` を外さないこと**
+- 横軸の目盛りは「日」だけ `HH:MM`、それ以上は `M/D`。どちらも**端末の時計**で考える（`toISOString()` だとUTCにずれるので使わない）
+- `fetchChart()` のキャッシュは、「日」が10分、それ以上が1時間
 
 ステークタブは4つ：ETH（`S.stakedEth`・手入力）/ stLINK（`C.bal.stlink`・自動）/ SOL（`S.stakedSol`・手入力）/ TRX（`C.bal.staked.TRX`・自動）
 

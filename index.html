@@ -194,20 +194,36 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
 .back:active{background:var(--soft)}
 .pxbig{font:500 38px Inter,sans-serif;font-variant-numeric:tabular-nums;line-height:1.1;margin-top:10px}
 .pxch{font:500 14px Inter,sans-serif;font-variant-numeric:tabular-nums;margin-top:8px}
-.pxsub{font-size:12px;color:var(--mute);margin-top:18px}
+/* チャートを見ている間は総資産額を出さない */
+html.pxv .hero{display:none}
+.pxhead{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px}
+/* いま何枚目かを示す点。横にスワイプでコインが変わる合図 */
+.pxdots{display:flex;gap:5px;align-items:center}
+.pxdots i{width:5px;height:5px;border-radius:50%;background:var(--faint);opacity:.45;transition:opacity .15s,background .15s}
+.pxdots i.on{background:var(--ink);opacity:1}
+/* チャート本体。横に引くと少しついてくる */
+.pxfig{position:relative;height:244px;margin-top:16px;touch-action:pan-y;will-change:transform}
+.pxfig>svg{position:absolute;inset:0;width:100%;height:100%}
+.pxtip{text-align:center;font-size:11px;color:var(--faint);letter-spacing:.04em;margin-top:10px}
+/* 期間の帯。入りきらなければ横にスライドできる */
+.pxseg{display:flex;gap:2px;margin-top:16px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;scroll-snap-type:x proximity}
+.pxseg::-webkit-scrollbar{display:none}
+.pxseg button{flex:0 0 auto;scroll-snap-align:center;min-height:36px;padding:0 15px;border:0;border-radius:99px;background:transparent;color:var(--mute);font:500 13px "Noto Sans JP",sans-serif;cursor:pointer;white-space:nowrap}
+.pxseg button.on{background:var(--ink);color:var(--bg)}
 </style>
 
 <section class="view" id="v-px">
   <div class="card">
     <button class="back" id="pxBack">← Assets</button>
-    <h2 id="pxTitle">—</h2>
+    <div class="pxhead"><h2 id="pxTitle">—</h2><div class="pxdots" id="pxDots" aria-hidden="true"></div></div>
     <div class="pxbig num" id="pxBig">—</div>
     <div class="pxch num" id="pxCh"></div>
-    <div class="seg" role="tablist"><button data-pd="30">30D</button><button data-pd="90">90D</button><button data-pd="365">1Y</button></div>
-    <div class="hfig"><svg id="psvg" role="img" aria-label="価格のグラフ"></svg></div>
+    <div class="pxfig" id="pxFig"><svg id="psvg" role="img" aria-label="価格のグラフ"></svg></div>
+    <p class="pxtip" id="pxTip" hidden>←　横にスワイプでコインを変えられます　→</p>
+    <div class="pxseg" id="pxDays" role="tablist">
+      <button data-pd="1">日</button><button data-pd="7">週</button><button data-pd="30">月</button><button data-pd="90">3ヶ月</button><button data-pd="180">6ヶ月</button><button data-pd="365">年</button>
+    </div>
     <p class="note" id="pnote"></p>
-    <p class="pxsub">ほかのコイン</p>
-    <div class="seg" id="pcoins" role="tablist"></div>
   </div>
 </section>
 
@@ -575,7 +591,8 @@ const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
   others:OTHER_DEF, gone:[], target:{btc:30, eth:20, link:40, other:10}, otherTarget:{}, monthly:10000,
   aprOverride:{eth:null, link:null, sol:null, trx:null},
   history:[], view:'home', hmode:'pct', hdays:90, theme:'auto', haptic:true,
-  pcoin:'bitcoin', pdays:90,   /* 価格グラフで見ているコインと期間 */
+  pcoin:'bitcoin', pdays:30,   /* 価格グラフで見ているコインと期間 */
+  pxTip:false,                 /* 一度でも横スワイプしたら true。以後案内を出さない */
   maskAddr:false,        /* アドレスを●で伏せる */
   /* 追加ぶん */
   hide:false,            /* 金額を伏せる */
@@ -674,6 +691,9 @@ function migrate() {
   if (!S.otherTarget || typeof S.otherTarget !== 'object') S.otherTarget = {};
   if (!S.addrName || typeof S.addrName !== 'object') S.addrName = {};
   S.maskAddr = S.maskAddr === true;
+  S.pxTip = S.pxTip === true;
+  /* 期間を 日/週/月/3ヶ月/6ヶ月/年 に作り直した。古い値（365はそのまま）は月に寄せる */
+  if (![1, 7, 30, 90, 180, 365].includes(+S.pdays)) S.pdays = 30;
   /* チャート画面はタブではないので覚えない。開き直したら Assets から */
   if (!['home', 'plan', 'stake', 'hist', 'set'].includes(S.view)) S.view = 'home';
   S.bkAt = +S.bkAt || 0;
@@ -1338,7 +1358,9 @@ function priceCoins() {
 async function fetchChart(id, days) {
   if (!C.chart) C.chart = {};
   const key = id + '/' + days, hit = C.chart[key];
-  if (hit && Date.now() - hit.at < 3600e3) return hit;
+  /* 「日」は分刻みなので短く、1週間以上は1時間持たせる */
+  const ttl = days <= 1 ? 6e5 : 3600e3;
+  if (hit && Date.now() - hit.at < ttl) return hit;
   const j = await getJSON('https://api.coingecko.com/api/v3/coins/' + encodeURIComponent(id) + '/market_chart?vs_currency=jpy&days=' + days);
   const raw = (j && j.prices) || [];
   if (!raw.length) throw new Error('no data');
@@ -1349,6 +1371,15 @@ async function fetchChart(id, days) {
   return C.chart[key];
 }
 let pBusy = '';
+/* 横スワイプや矢印キーで、隣のコインへ。端までいったら反対側に回る */
+function stepCoin(d) {
+  const list = priceCoins();
+  if (list.length < 2) return;
+  let i = list.findIndex(c => c.id === S.pcoin); if (i < 0) i = 0;
+  S.pcoin = list[(i + d + list.length) % list.length].id;
+  if (!S.pxTip) S.pxTip = true;
+  save(); buzz(1); renderPrice();
+}
 function renderPrice() {
   const list = priceCoins();
   if (!list.some(c => c.id === S.pcoin)) S.pcoin = list[0].id;
@@ -1359,19 +1390,28 @@ function renderPrice() {
   const h24 = typeof ch24 === 'number' && isFinite(ch24);
   $('pxCh').textContent = h24 ? '24時間で ' + (ch24 >= 0 ? '+' : '−') + Math.abs(ch24).toFixed(1) + '%' : '';
   $('pxCh').style.color = h24 ? (ch24 >= 0 ? 'var(--ok)' : 'var(--warn)') : 'var(--mute)';
-  $('pcoins').innerHTML = list.map(c => `<button data-pc="${esc(c.id)}"${c.id === S.pcoin ? ' class="on"' : ''}>${esc(c.sym)}</button>`).join('');
+  /* コインの切り替えは横スワイプなので、何枚目かだけ点で示す */
+  $('pxDots').innerHTML = list.length > 1 ? list.map(c => `<i class="${c.id === S.pcoin ? 'on' : ''}"></i>`).join('') : '';
+  $('pxTip').hidden = S.pxTip || list.length < 2;
   document.querySelectorAll('[data-pd]').forEach(b => b.classList.toggle('on', +b.dataset.pd === +S.pdays));
+  /* 選んでいる期間を帯の中央へ。scrollLeft を直に入れて、縦には動かさない */
+  const strip = $('pxDays'), onb = strip && strip.querySelector('button.on');
+  if (onb) strip.scrollLeft = Math.max(0, onb.offsetLeft - (strip.clientWidth - onb.offsetWidth) / 2);
   const key = S.pcoin + '/' + S.pdays, hit = C.chart && C.chart[key], svg = $('psvg'), note = $('pnote');
   if (hit) {
     const p = hit.p, now = p[p.length - 1].v, first = p[0].v, df = first ? (now - first) / first * 100 : 0;
-    lineChart(svg, [{y:p.map(x => x.v), c:'var(--ink)', fill:true}], {x:p.map(x => dayLabel(new Date(x.t).toISOString().slice(0, 10))), fy:v => v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : Math.round(v).toLocaleString('ja-JP')});
+    /* 横軸の目盛り。「日」は時刻、それ以上は月日。いずれも端末の時計で考える */
+    const lab = S.pdays <= 1
+      ? t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+      : t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); };
+    lineChart(svg, [{y:p.map(x => x.v), c:'var(--ink)', fill:true}], {x:p.map(x => lab(x.t)), fy:v => v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : Math.round(v).toLocaleString('ja-JP')});
     /* 「いま」は上の大きい数字で出しているのでここでは繰り返さない。
        グラフのデータは円だけなので、ドル表示のときはそのむねを添える */
     note.innerHTML = `この期間で <b style="font-weight:600;color:${df >= 0 ? 'var(--ok)' : 'var(--warn)'}">${df >= 0 ? '+' : '−'}${Math.abs(df).toFixed(1)}%</b>　${esc(agoW(hit.at, '取得'))}` +
       (S.cur === 'usd' ? '　グラフの目盛りは円です' : '');
   } else {
     svg.innerHTML = '';
-    note.textContent = pBusy === key ? '取りにいっています…' : '読み込めませんでした。コインをもう一度えらぶと再取得します。';
+    note.textContent = pBusy === key ? '取りにいっています…' : '読み込めませんでした。期間をもう一度選ぶと再取得します。';
   }
   if (S.view === 'px' && !hit && pBusy !== key) {
     pBusy = key; note.textContent = '取りにいっています…';
@@ -1559,6 +1599,7 @@ function show(v) {
   /* チャート画面はタブを持たないので、来た道の Assets を点けておく */
   const tv = v === 'px' ? 'home' : v;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === tv));
+  document.documentElement.classList.toggle('pxv', v === 'px');
   window.scrollTo(0, 0); render();
 }
 
@@ -1592,7 +1633,6 @@ document.addEventListener('click', e => {
   const h = e.target.closest('[data-h]'); if (h) { S.hmode = h.dataset.h; save(); renderHist(); }
   const hd = e.target.closest('[data-hd]'); if (hd) { S.hdays = +hd.dataset.hd; save(); renderHist(); }
   const px = e.target.closest('[data-px]'); if (px) { S.pcoin = px.dataset.px; save(); show('px'); }
-  const pc = e.target.closest('[data-pc]'); if (pc) { S.pcoin = pc.dataset.pc; save(); renderPrice(); }
   const pd = e.target.closest('[data-pd]'); if (pd) { S.pdays = +pd.dataset.pd; save(); renderPrice(); }
   /* 透明ラベルのタップ。本物のボタンの代わりにここで動かす（上のコメント【A】） */
   const hv = e.target.closest('[data-hap]');
@@ -1614,8 +1654,52 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   const rw = e.target.closest && e.target.closest('[data-row],[data-px]');
   if (rw && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rw.click(); }
+  /* チャート画面では矢印でもコインを変えられる（PCと支援技術のため） */
+  if (S.view === 'px' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) {
+    if (e.key === 'ArrowRight') { e.preventDefault(); stepCoin(1); }
+    if (e.key === 'ArrowLeft') { e.preventDefault(); stepCoin(-1); }
+  }
 });
 $('pxBack').addEventListener('click', () => show('home'));
+/* チャートを横にスワイプしてコインを変える。
+   縦に動いているときは何もしないので、引っ張って更新とページのスクロールはそのまま使える。
+   横と決まったら stopPropagation して、引っ張って更新に渡さない */
+{
+  const box = $('pxFig'), MIN = 48;
+  let x0 = 0, y0 = 0, lock = '', act = false;
+  const back = () => {
+    box.style.transition = 'transform .22s ease, opacity .22s ease';
+    box.style.transform = ''; box.style.opacity = '';
+    setTimeout(() => { box.style.transition = ''; }, 240);
+  };
+  box.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { act = false; return; }
+    x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; lock = ''; act = true;
+    box.style.transition = '';
+  }, {passive:true});
+  box.addEventListener('touchmove', e => {
+    if (!act) return;
+    const dx = e.touches[0].clientX - x0, dy = e.touches[0].clientY - y0;
+    if (!lock) {
+      if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+      lock = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+    }
+    if (lock !== 'x') { act = false; return; }
+    e.stopPropagation();
+    if (e.cancelable) e.preventDefault();
+    box.style.transform = 'translateX(' + (dx * 0.35).toFixed(1) + 'px)';
+    box.style.opacity = String(Math.max(0.35, 1 - Math.abs(dx) / 420));
+  }, {passive:false});
+  const end = e => {
+    if (!act) return;
+    act = false;
+    const t = e.changedTouches && e.changedTouches[0], dx = t ? t.clientX - x0 : 0;
+    back();
+    if (lock === 'x' && Math.abs(dx) > MIN) stepCoin(dx < 0 ? 1 : -1);
+  };
+  box.addEventListener('touchend', end, {passive:true});
+  box.addEventListener('touchcancel', end, {passive:true});
+}
 $('maskBtn').addEventListener('click', () => { S.maskAddr = !S.maskAddr; save(); renderSet(); });
 /* 貼り付け。クリップボードが読めない端末では、そのむねを出すだけ */
 document.addEventListener('click', async e => {
