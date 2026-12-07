@@ -135,7 +135,7 @@ t        各取得の最終時刻
 
 | 用途 | エンドポイント |
 |---|---|
-| 価格（全銘柄・JPY/USD） | `api.coingecko.com/api/v3/simple/price` |
+| 価格（全銘柄・JPY/USD＋24h変化率） | `api.coingecko.com/api/v3/simple/price`（`include_24hr_change=true` 付き。`jpy_24h_change` が返る） |
 | ETH・stLINK・AAVE・UNI 残高 | Ethereum JSON-RPC（`ethereum-rpc.publicnode.com` → `eth.llamarpc.com` → `rpc.ankr.com/eth`） |
 | AVAX 残高 | `api.avax.network/ext/bc/C/rpc`（`eth_getBalance`） |
 | SOL 残高 | `solana-rpc.publicnode.com`（`getBalance`） |
@@ -180,6 +180,8 @@ recordToday()  その日の記録を upsert
 dayChange()    前日比
 ownApr()       自分のstLINK残高の増え方から年率を出す（下記）
 detail(k, sn)  配分タブの行を開いたときの内訳（メイン3銘柄は取得元ごと、その他は銘柄ごと）
+upx(v)         1枚あたりの値段の書式。桁に合わせて小数点を変える（100以上0、1以上2、0.01以上4、それ以下8）
+renderUpx(sn)  Assets タブの Unit Prices。1枚あたりの値段と 24h 変化率
 render*()      画面描画（renderTop / renderHome / renderPlan / renderStake / renderHist / renderSet）
 periods(sn)    1W / 1M / YTD / 最高値からの下落。窓の6割に満たない古さの記録しかなければその期間は出さない
 costOf(k)      元本と枚数（openCost + buys）
@@ -202,6 +204,7 @@ buzz(n) / tick()  振動（下記）
 
 画面は5タブ：Assets `home` / Plan `plan` / Stake `stake` / Trend `hist` / Settings `set`
 
+- Assets：Allocation（輪と内訳）/ Unit Prices（1枚あたりの値段）
 - Plan：Monthly Plan（振り分け）/ Buy Log（積立の記録）/ Cost & P/L（元本・評価額・平均取得単価）
 - Trend：Trend（推移・Share / Value / Stack、30D / 90D / All / 月末）/ Price（コイン別の価格）/ Rewards（ステークで増えた枚数）/ vs Target / Yearly
 - Settings：4つのカテゴリ（`<details class="grp">`）に畳んである。**既定は全部閉じている**
@@ -235,6 +238,7 @@ Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。
 ### 表示まわり
 
 - **金額を伏せる（`S.hide`）** — 目のボタン。`mny()` が `¥•••••` を返すようになる。**金額を出す所は必ず `mny()` を通すこと。** `yen()` を直に呼ぶと伏せても見えてしまう
+- **1枚あたりの値段（Unit Prices / `upx()`）** — 市場の値段で持ち高は分からないので、**`S.hide` で伏せない**（`mny()` を通さず `upx()` を使うのはこの行だけ）。`S.cur` には従う。24h変化率は `simple/price` の `include_24hr_change=true` から。**古いキャッシュにはその値が無い**ので、無ければ — と出して案内を添える
 - **USD表示（`S.cur`）** — 総額をタップでも切り替わる。レートは BTC の `usd / jpy` から出しているので、**価格が未取得だと換算できない**（`rate()` が 0 を返すので円のまま出す）
 - **相対時刻（`ago()` / `agoW()`）** — 「たった今に更新」にならないよう、助詞は `agoW(t, '更新')` で付け分ける。`ago()` の戻り値に直接 `'に更新'` を足さないこと
 - **失敗チップのタップで再取得** — `JOBS` に日本語キーで登録してある。`runJobs(['価格'])` のようにキー名で呼ぶので、キーを変えたらチップ側も変わる

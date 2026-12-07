@@ -171,7 +171,22 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
     <div class="legend"><span>目標</span><span class="cur">今</span></div>
     <div class="rows" id="rows"></div>
   </div>
+  <div class="card">
+    <h2>Unit Prices</h2>
+    <p class="lead">1枚あたりの値段です。右の数字はこの24時間での動き。</p>
+    <div id="upxrows"></div>
+  </div>
 </section>
+
+<style>
+.pxrow{display:grid;grid-template-columns:10px minmax(0,1fr) auto auto;gap:3px 12px;align-items:baseline;padding:13px 0;border-top:1px solid var(--line)}
+.pxrow:first-child{border-top:0}
+.pxrow .dot{align-self:center}
+.pxrow .sym{font:500 15px Inter,sans-serif;font-variant-numeric:tabular-nums}
+.pxrow .p{font:500 19px Inter,sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
+.pxrow .ch{font:400 13px Inter,sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap;min-width:58px}
+.pxnote{font-size:12px;color:var(--mute);margin-top:12px}
+</style>
 
 <style>
 .amt{display:flex;align-items:center;gap:10px;margin-top:16px}
@@ -575,6 +590,13 @@ const rate = () => (C.prices.bitcoin && C.prices.bitcoin.jpy) ? C.prices.bitcoin
 /* 画面に出すお金。S.cur で通貨、S.hide で伏せ字 */
 const mny = v => S.hide ? '¥•••••' : (S.cur === 'usd' && rate() ? usd(v * rate()) : yen(v));
 const sign = (v, f) => (v >= 0 ? '+' : '−') + (f || mny)(Math.abs(v));
+/* 1枚あたりの値段。桁の大きさに合わせて小数点の数を変える。
+   市場の値段で持っている量が分かるものではないので、S.hide（金額を隠す）の対象にはしない */
+const upx = v => {
+  const u = S.cur === 'usd' && rate() ? rate() : 0, x = (+v || 0) * (u || 1);
+  const d = x >= 100 ? 0 : x >= 1 ? 2 : x >= 0.01 ? 4 : x > 0 ? 8 : 0;
+  return (u ? '$' : '¥') + x.toLocaleString(u ? 'en-US' : 'ja-JP', {minimumFractionDigits:d, maximumFractionDigits:d});
+};
 const ago = t => {
   const s = Math.max(0, Math.round((Date.now() - t) / 1000));
   if (s < 60) return 'たった今';
@@ -652,7 +674,7 @@ async function getJSON(url, opt, ms = 12000) {
 }
 async function fetchPrices() {
   const ids = MAIN.map(c => c.cg).concat(S.others.map(o => o.id)).join(',');
-  const j = await getJSON('https://api.coingecko.com/api/v3/simple/price?ids=' + encodeURIComponent(ids) + '&vs_currencies=jpy,usd');
+  const j = await getJSON('https://api.coingecko.com/api/v3/simple/price?ids=' + encodeURIComponent(ids) + '&vs_currencies=jpy,usd&include_24hr_change=true');
   if (!j.bitcoin) throw new Error('empty');
   C.prices = j; C.t.prices = Date.now();
 }
@@ -1078,6 +1100,24 @@ function renderHome(sn) {
       <div class="bar"><i style="width:${Math.min(100, sn.r[k] * 100)}%;background:${COL[k]}"></i><b style="left:calc(${Math.min(100, T[k] * 100)}% - 1px)"></b></div>
       ${op ? detail(k, sn) : ''}</div>`;
   }).join('');
+  renderUpx(sn);
+}
+/* 1枚あたりの値段の一覧。BTC・ETH・LINK と、枚数が入っているその他のコイン */
+function renderUpx(sn) {
+  const P = C.prices || {};
+  const list = MAIN.map(c => ({id:c.cg, sym:c.sym, col:c.color}))
+    .concat((sn.others || []).filter(o => o.q > 0 && o.p > 0).map(o => ({id:o.id, sym:o.sym, col:'var(--other)'})))
+    .filter(c => P[c.id] && P[c.id].jpy > 0);
+  const some24 = list.some(c => isFinite(P[c.id].jpy_24h_change));
+  $('upxrows').innerHTML = list.length
+    ? list.map(c => {
+        const ch = P[c.id].jpy_24h_change, has = typeof ch === 'number' && isFinite(ch);
+        return `<div class="pxrow"><span class="dot" style="background:${c.col}"></span>
+          <div class="sym">1 ${esc(c.sym)}</div>
+          <div class="p num">${esc(upx(P[c.id].jpy))}</div>
+          <div class="ch num" style="color:${has ? (ch >= 0 ? 'var(--ok)' : 'var(--warn)') : 'var(--mute)'}">${has ? (ch >= 0 ? '+' : '−') + Math.abs(ch).toFixed(1) + '%' : '—'}</div></div>`;
+      }).join('') + (some24 ? '' : '<p class="pxnote">24時間の動きは、次に下に引いて更新したときから出ます。</p>')
+    : '<p class="empty">価格を取得すると出ます。</p>';
 }
 function renderPlan(sn) {
   const inp = $('monthly'); if (document.activeElement !== inp) inp.value = Number(S.monthly).toLocaleString('ja-JP');
