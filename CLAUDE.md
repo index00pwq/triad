@@ -184,9 +184,12 @@ detail(k, sn)  配分タブの行を開いたときの内訳（メイン3銘柄�
 upx(v)         1枚あたりの値段の書式。桁に合わせて小数点を変える（100以上0、1以上2、0.01以上4、それ以下8）
 renderUpx(sn)  Assets タブの Unit Prices。1枚あたりの値段と 24h 変化率。出した一覧を pxList に残す
 renderPrice()  チャート画面（v-px）。Unit Prices の行をタップすると開く
+pxPos(sn)      いま見ているコインを自分がどれだけ持っているか。持っていなければ null
+renderPxMine() チャート画面の My Position（保有・評価額・平均取得単価・損益）
+chartTtl(days) 価格グラフのキャッシュの寿命。「日」だけ10分、ほかは1時間
 priceCoins()   チャート画面で横にめくれるコインの並び。pxList があればそれを使うので Unit Prices と必ず一致する
 stepCoin(d)    隣のコインへ。端までいったら反対側に回る。横スワイプと矢印キーから呼ぶ
-#pxFig のブロック  チャートの横スワイプ（touchstart / touchmove / touchend）
+#pxFig のブロック  チャートの横スワイプと、長押しの十字線（touchstart / touchmove / touchend）
 render*()      画面描画（renderTop / renderHome / renderPlan / renderStake / renderHist / renderSet）
 periods(sn)    1W / 1M / YTD / 最高値からの下落。窓の6割に満たない古さの記録しかなければその期間は出さない
 costOf(k)      元本と枚数（openCost + buys）
@@ -230,7 +233,12 @@ buzz(n) / tick()  振動（下記）
 - **チャートを見ている間は総資産額を出さない**。`show()` が `<html>` に `pxv` を付け、`html.pxv .hero{display:none}` で消す
 - 横スワイプの当たり判定は `#pxFig` に直接付けてある。**縦に動いている間は何もしない**（最初の10pxで軸を決めて `lock` に持つ）ので、引っ張って更新とページのスクロールはそのまま使える。横と決まったときだけ `stopPropagation()` して `#ptr` に渡さない。**`.pxfig` の `touch-action:pan-y` を外さないこと**
 - 横軸の目盛りは「日」だけ `HH:MM`、それ以上は `M/D`。どちらも**端末の時計**で考える（`toISOString()` だとUTCにずれるので使わない）
-- `fetchChart()` のキャッシュは、「日」が10分、それ以上が1時間
+- **長押ししてなぞると十字線が出て**、その時点の値段と日時が上の大きな数字に入れ替わる。指を離すと現在値に戻る。長押しの判定は320ms、10px動いたら長押しではなくスワイプとみなす。マウスのある端末では重ねるだけで読める（`matchMedia('(hover:hover)')`）
+  - 十字線は `lineChart()` が `svg._geo` に置いていく座標（`X` / `Y` / `n` / 余白 / 幅高さ）を使って位置を出す。**`lineChart()` の余白やスケールを変えるときは `_geo` も合わせること**。描き直しのたびに入れ替わるので、`g.n !== hit.p.length` なら古いとみなして何もしない
+- チャートの下に**その期間の高値・安値**（`#pxHl`）。市場の値段なので `S.hide` では伏せない
+- その下に **My Position**（`#pxMine`）。保有枚数・評価額・平均取得単価・損益。**そのコインを持っていないときは丸ごと出さない**。平均取得単価と損益は BTC・ETH・LINK だけ（`costOf()` があるのはこの3つ）。損益の出し方は Cost & P/L と同じ「評価額 − 元本」で、記録枚数と実際の保有が1%以上ずれていたら同じ趣旨の注意を出す
+- **平均取得単価は破線でチャートにも引く**（`lineChart()` の `guides`）。グラフの範囲に入っているときだけ。**`S.hide` のときは引かない**（線の位置と目盛りから金額が読めてしまうため）。引いたときは My Position の「平均取得単価」の前に小さな破線の印を出す
+- **キャッシュが古くなっていたら、出したまま裏で取り直す**（`chartTtl()`）。取れなかった組み合わせは `pxFail` に時刻を控えて60秒は再試行しない。**これを外すと、取得に失敗したときに取りにいき続ける**（`renderPrice()` → `fetchChart()` 失敗 → `renderPrice()` の輪になる）
 
 ステークタブは4つ：ETH（`S.stakedEth`・手入力）/ stLINK（`C.bal.stlink`・自動）/ SOL（`S.stakedSol`・手入力）/ TRX（`C.bal.staked.TRX`・自動）
 
