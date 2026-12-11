@@ -2547,11 +2547,12 @@ bind('btcAddr', v => S.btcAddr = v, true);
 bind('solAddr', v => S.solAddr = v, true);
 bind('trxAddr', v => S.trxAddr = v, true);
 bind('ltcAddr', v => S.ltcAddr = v, true);
-bind('stakedEth', v => S.stakedEth = num(v));
-bind('stakedSol', v => S.stakedSol = num(v));
-bind('mBtc', v => S.manual.btc = num(v));
-bind('mEth', v => S.manual.eth = num(v));
-bind('mLink', v => S.manual.link = num(v));
+/* 枚数はマイナスにしない（Assets の行の中の同じ欄と合わせる） */
+bind('stakedEth', v => S.stakedEth = Math.max(0, num(v)));
+bind('stakedSol', v => S.stakedSol = Math.max(0, num(v)));
+bind('mBtc', v => S.manual.btc = Math.max(0, num(v)));
+bind('mEth', v => S.manual.eth = Math.max(0, num(v)));
+bind('mLink', v => S.manual.link = Math.max(0, num(v)));
 [['tBtc', 'btc'], ['tEth', 'eth'], ['tLink', 'link'], ['tOther', 'other']].forEach(([id, k]) => bind(id, v => S.target[k] = Math.round(num(v))));
 MAIN.forEach(c => { const n = c.k[0].toUpperCase() + c.k.slice(1);
   bind('oc' + n + 'Y', v => S.openCost[c.k].yen = Math.max(0, num(v)));
@@ -2579,7 +2580,7 @@ $('doBuy').addEventListener('click', () => {
   buyAt = Date.now();
   $('eta').textContent = '記録しました。間違えたときは、下の Buy Log の「取り消す」で消せます。';
 });
-$('others').addEventListener('change', e => { const i = e.target.dataset.oi; if (i != null) { S.others[i].q = num(e.target.value); save(); render(); } });
+$('others').addEventListener('change', e => { const i = e.target.dataset.oi; if (i != null && S.others[i]) { S.others[i].q = Math.max(0, num(e.target.value)); save(); render(); } });
 $('stakes').addEventListener('change', e => { const k = e.target.dataset.ov; if (k) { const v = e.target.value.trim(); S.aprOverride[k] = v === '' ? null : num(v); save(); render(); } });
 const dl = (name, text, type) => {
   try {
