@@ -1347,8 +1347,10 @@ function yearly() {
   return Object.keys(by).sort().map(y => {
     const H = by[y], first = H[0], last = H[H.length - 1];
     const inv = S.buys.filter(b => b.d.slice(0, 4) === y).reduce((s, b) => s + b.yen, 0);
-    const diff = first && last ? last.total - first.total : 0;
-    return {y, start:first ? first.total : 0, end:last ? last.total : 0, inv, diff, gain:diff - inv, days:H.length};
+    /* 記録が1日も無い年（買った記録だけある年）は、増減が分からない。0 と置くと積立の分だけ損したように見えるので null にする */
+    if (!H.length) return {y, start:null, end:null, inv, diff:null, gain:null, days:0};
+    const diff = last.total - first.total;
+    return {y, start:first.total, end:last.total, inv, diff, gain:diff - inv, days:H.length};
   }).reverse();
 }
 function recordToday(sn) {
@@ -2026,7 +2028,11 @@ function renderVs() {
 function renderYearly() {
   const Y = yearly();
   $('yearly').innerHTML = Y.length
-    ? Y.map(y => `<div class="plrow"><div><div class="nm">${esc(y.y)}年</div></div>
+    ? Y.map(y => y.diff == null
+      ? `<div class="plrow"><div><div class="nm">${esc(y.y)}年</div></div>
+        <div class="big" style="color:var(--mute)">—</div>
+        <div class="sub num">積立 ${mny(y.inv)}　この年は資産の記録がないので、増減は出せません</div></div>`
+      : `<div class="plrow"><div><div class="nm">${esc(y.y)}年</div></div>
         <div class="big" style="color:${y.diff >= 0 ? 'var(--ok)' : 'var(--warn)'}">${esc(sign(y.diff))}</div>
         <div class="sub num">${mny(y.start)} → ${mny(y.end)}　積立 ${mny(y.inv)}　値動き ${esc(sign(y.gain))}　記録${y.days}日</div></div>`).join('')
       + '<p class="note">「値動き」は、増減からその年の積立額を引いたものです。記録のない期間は入りません。</p>'
