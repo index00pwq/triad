@@ -89,6 +89,9 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 .chip{font-size:11.5px;padding:3px 11px;border-radius:99px;background:var(--soft);color:var(--mute)}
 .chip.ok::before{content:"● ";color:var(--ok)}.chip.ng::before{content:"● ";color:var(--warn)}
+.dgl{font-size:12px;color:var(--mute);padding:7px 0;border-top:1px solid var(--line);word-break:break-all}
+.dgl b{font-weight:500;color:var(--ink)}
+.dgl div{margin-top:2px}
 .notice{margin:14px 0 0;padding:12px 14px;border:1px solid var(--line);border-radius:14px;font-size:14px;background:var(--paper)}
 .notice button{margin-top:8px}
 </style>
@@ -554,6 +557,14 @@ textarea{min-height:96px;font-size:13px}
       <div id="lockSet"></div>
       <p class="err" id="lockErr"></p>
       <div class="priv">これは画面を隠すための鍵で、中のデータを暗号にするものではありません。スマホのパスコードとあわせて使ってください。番号を忘れると開けなくなるので、先に「ファイルに保存」でバックアップを取っておくと安心です。</div>
+      </section>
+      <section class="sub">
+
+      <h3>Diagnostics</h3>
+      <p class="lead">うまく取れなかったときの記録です。調子が悪いときは「コピー」して、そのまま相談に貼り付けてください。アドレスや枚数は伏せてあります。</p>
+      <div id="diag"></div>
+      <div class="step"><button class="btn sm" id="dgCopy">コピー</button><button class="btn sm" id="dgClear">記録を消す</button></div>
+      <p class="note" id="dgMsg"></p>
       </section>
     </div>
   </details>
@@ -1154,6 +1165,27 @@ async function fetchOthers() {
 }
 
 const status = {};
+/* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
+   アドレスらしき文字列は伏せてから残す */
+const BUILD = '2026-12-11';
+const redact = t => String(t == null ? '' : t)
+  .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
+  .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
+  .replace(/[1-9A-HJ-NP-Za-km-z]{25,}/g, '…')
+  .replace(/\d+\.\d{4,}/g, '#.#').slice(0, 180);
+function logErr(where, e) {
+  try {
+    if (!Array.isArray(C.log)) C.log = [];
+    const m = redact(e && (e.name && e.message ? e.name + ': ' + e.message : e.message || e));
+    const last = C.log[C.log.length - 1];
+    if (last && last.w === where && last.m === m) { last.n = (last.n || 1) + 1; last.t = Date.now(); }
+    else C.log.push({t:Date.now(), w:redact(where), m});
+    if (C.log.length > 30) C.log.splice(0, C.log.length - 30);
+    if (typeof saveC === 'function') saveC();
+  } catch (x) {}
+}
+addEventListener('error', e => logErr('画面', e.error || e.message));
+addEventListener('unhandledrejection', e => logErr('裏の処理', e.reason));
 /* 振動。iPhoneには2つの道があり、iOSのバージョンでどちらが効くか変わる。
    【A: 指で踏む】 本物のボタンの上に透明な <label for="hapSw"> を重ねておく。
      指がラベルを叩くと、それが信用されたクリック（isTrusted）としてスイッチに届き、
@@ -1187,6 +1219,7 @@ function runJobs(keys, byUser) {
     try {
       const res = await Promise.allSettled(keys.map(k => JOBS[k]()));
       keys.forEach((k, i) => status[k] = res[i].status === 'fulfilled' ? (res[i].value === 'skip' ? 'skip' : 'ok') : 'ng');
+      keys.forEach((k, i) => { if (res[i].status === 'rejected') logErr(k, res[i].reason); });
       C.t.last = Date.now(); saveC();
     } finally { b.classList.remove('spin'); b.disabled = false; }
     recordToday(snapshot());
@@ -1971,7 +2004,22 @@ function renderYearly() {
       + '<p class="note">「値動き」は、増減からその年の積立額を引いたものです。記録のない期間は入りません。</p>'
     : '<p class="empty">まだ記録がありません。</p>';
 }
+function renderDiag() {
+  const L = (Array.isArray(C.log) ? C.log : []).slice().reverse();
+  const jobs = Object.keys(JOBS).map(k => `<span class="pill"><i>${esc(k)}</i><b style="color:${status[k] === 'ng' ? 'var(--warn)' : 'var(--ok)'}">${status[k] === 'ng' ? '×' : status[k] === 'skip' ? '—' : '○'}</b></span>`).join('');
+  $('diag').innerHTML = `<div class="pills" style="margin:0 0 8px">${jobs}</div>` + (L.length
+    ? L.slice(0, 8).map(x => `<div class="dgl"><span class="num">${esc(fmtTime(x.t))}</span> <b>${esc(x.w)}</b>${x.n > 1 ? ` ×${x.n}` : ''}<div>${esc(x.m)}</div></div>`).join('')
+    : '<p class="empty">いまのところ、取れなかった記録はありません。</p>');
+}
+function diagText() {
+  const t = k => C.t[k] ? new Date(C.t[k]).toISOString() : '-';
+  return ['Triad ' + BUILD, new Date().toISOString(), navigator.userAgent, 'standalone=' + standalone() + ' online=' + navigator.onLine,
+    'cgHold=' + (Date.now() < cgHold), 'jobs ' + Object.keys(JOBS).map(k => k + ':' + (status[k] || '-')).join(' '),
+    'last=' + t('last') + ' prices=' + t('prices') + ' src=' + (C.t.pxSrc || '-'),
+    ...(Array.isArray(C.log) ? C.log : []).map(x => new Date(x.t).toISOString() + ' ' + x.w + (x.n > 1 ? ' x' + x.n : '') + ' ' + x.m)].join('\n');
+}
 function renderSet() {
+  renderDiag();
   const set = (id, v) => { const e = $(id); if (document.activeElement !== e) e.value = v; };
   set('ethAddr', S.ethAddr); set('btcAddr', S.btcAddr); set('stakedEth', S.stakedEth);
   set('solAddr', S.solAddr); set('trxAddr', S.trxAddr); set('ltcAddr', S.ltcAddr);
@@ -2028,7 +2076,7 @@ function applyLock(on) {
   document.documentElement.classList.toggle('locked', on);
   $('lockv').hidden = !on;
   if (on) {
-    $('lockPin').value = ''; $('lockMsg').textContent = '';
+    $('lockPin').value = ''; $('lockMsg').textContent = '暗証番号を入れてください';
     const bio = !!(S.lock && S.lock.wa && window.PublicKeyCredential);
     $('lockBio').hidden = !bio;
     /* 顔や指紋で一度でも開けたこと（waOk）がある端末だけ、ロック画面が出たらすぐ Face ID を立ち上げる（キーボードは出さない）。
@@ -2125,6 +2173,12 @@ document.addEventListener('click', async e => {
 $('lockGo').addEventListener('click', tryPin);
 $('lockBio').addEventListener('click', () => tryBio(false));
 $('lockPin').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); });
+/* 正しい番号まで打てたら、「開く」を押さなくても開く。違っていても打っている途中は何も言わない */
+$('lockPin').addEventListener('input', async () => {
+  const v = $('lockPin').value.trim();
+  if (!locked || !S.lock || !/^[0-9]{4,8}$/.test(v)) return;
+  if (await pinHash(S.lock.salt, v) === S.lock.hash && $('lockPin').value.trim() === v && locked) { applyLock(false); buzz(1); }
+});
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 /* 総資産の数字を、前の値から新しい値へ 0.7秒かけて転がす。終わりにかけてゆっくり。
    初回・伏せているとき・動きを減らす設定・画面が裏にあるときは、すぐに出す */
@@ -2159,7 +2213,8 @@ function renderTop(sn) {
     : (sn.total ? '<span>あすから前日比が出ます</span>' : '');
   $('pills').innerHTML = periods(sn).map(p =>
     `<span class="pill"><i>${esc(p.lab)}</i><b style="color:${p.pct >= 0 ? 'var(--ok)' : 'var(--warn)'}">${p.pct >= 0 ? '+' : '−'}${(Math.abs(p.pct) * 100).toFixed(1)}%</b></span>`).join('');
-  $('chips').innerHTML = Object.keys(status).filter(k => status[k] !== 'skip')
+  /* 全部取れているときは何も出さない（「◯分前に更新」で足りる）。取れなかったものだけ赤で出し、タップでそれだけ取り直す */
+  $('chips').innerHTML = Object.keys(status).filter(k => status[k] === 'ng')
     .map(k => `<button class="chip ${status[k]}" data-job="${esc(k)}" title="${status[k] === 'ng' ? 'タップでもう一度取得' : 'タップで取り直す'}">${esc(k)}${status[k] === 'ng' ? ' ↻' : ''}</button>`).join('');
   const n = [];
   if (!S.ethAddr && !S.btcAddr) n.push(['設定でウォレットのアドレスを入れると、BTC・ETH・stLINKの枚数を自動で取ってきます。', 'set', 'アドレスを入れる', 'g-hold']);
@@ -2583,6 +2638,12 @@ $('copyBtn').addEventListener('click', async () => {
   try { await navigator.clipboard.writeText($('backup').value); $('bkMsg').textContent = 'コピーしました。'; markBackup(); }
   catch(e) { $('backup').select(); $('bkMsg').textContent = '選択したので、長押しでコピーしてください。'; }
 });
+$('dgCopy').addEventListener('click', async () => {
+  const t = diagText();
+  try { await navigator.clipboard.writeText(t); $('dgMsg').textContent = 'コピーしました。'; }
+  catch (e) { $('backup').value = t; $('dgMsg').textContent = 'コピーできなかったので、上の「文字でやりとりする」の欄に出しました。'; }
+});
+$('dgClear').addEventListener('click', () => { C.log = []; saveC(); renderDiag(); $('dgMsg').textContent = '消しました。'; });
 $('impBtn').addEventListener('click', () => {
   try { applyBackup($('backup').value); $('bkMsg').textContent = '読み込みました。'; }
   catch(e) { $('bkMsg').textContent = '読み込めませんでした。書き出した文字をそのまま貼り付けてください。'; }
