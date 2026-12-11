@@ -2335,8 +2335,9 @@ document.addEventListener('click', e => {
   }
   const d = e.target.closest('[data-del]');
   if (d) {
-    if (d.dataset.armed) { S.history = S.history.filter(h => h.d !== d.dataset.del); save(); renderHist(); }
-    else { d.dataset.armed = 1; d.textContent = 'もう一度押すと削除'; setTimeout(() => { if (d.isConnected) { delete d.dataset.armed; d.textContent = '削除'; } }, 3000); }
+    /* 2回目は少し間を置いてから受け付ける。うっかりのダブルタップで消えないように */
+    if (d.dataset.armed && Date.now() - d.dataset.armed > 400) { S.history = S.history.filter(h => h.d !== d.dataset.del); save(); renderHist(); }
+    else if (!d.dataset.armed) { d.dataset.armed = Date.now(); d.textContent = 'もう一度押すと削除'; setTimeout(() => { if (d.isConnected) { delete d.dataset.armed; d.textContent = '削除'; } }, 3000); }
   }
   const he = e.target.closest('[data-hedit]');
   if (he) {
@@ -2345,8 +2346,8 @@ document.addEventListener('click', e => {
   }
   const db = e.target.closest('[data-delbuy]');
   if (db) {
-    if (db.dataset.armed) { S.buys.splice(+db.dataset.delbuy, 1); save(); render(); }
-    else { db.dataset.armed = 1; db.textContent = 'もう一度で取消'; setTimeout(() => { if (db.isConnected) { delete db.dataset.armed; db.textContent = '取り消す'; } }, 3000); }
+    if (db.dataset.armed && Date.now() - db.dataset.armed > 400) { S.buys.splice(+db.dataset.delbuy, 1); save(); render(); }
+    else if (!db.dataset.armed) { db.dataset.armed = Date.now(); db.textContent = 'もう一度で取消'; setTimeout(() => { if (db.isConnected) { delete db.dataset.armed; db.textContent = '取り消す'; } }, 3000); }
   }
   if (e.target.closest('.det input')) return;
   const rw = e.target.closest('[data-row]');
