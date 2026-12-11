@@ -39,7 +39,7 @@ LINK は必ず `chainlink`（イーサリアム上のLINK本体）。ブリッ�
 
 | 銘柄 | CoinGecko id | 枚数の取得元 |
 |---|---|---|
-| SOL | `solana` | `solAddr` から自動 |
+| SOL | `solana` | `solAddr` から自動（ステーク分も自動。`fetchSol()`） |
 | TRX | `tron` | `trxAddr` から自動（ステーク中の `frozenV2` も合算。凍結分は `C.bal.staked.TRX` に別途控える） |
 | AAVE | `aave` | `ethAddr` から自動（ERC-20 `balanceOf`） |
 | LTC | `litecoin` | `ltcAddr` から自動 |
@@ -49,7 +49,7 @@ LINK は必ず `chainlink`（イーサリアム上のLINK本体）。ブリッ�
 
 **保有枚数 = 自動取得した分 ＋ 手入力した分（足し算）。** 片方だけではない。取引所に置いている分や、自動では取れないステーキング中の分は、設定画面の手入力欄に入れると自動取得分に加算される。アドレスが未入力・形式不正なら手入力分だけになる。
 
-SOL・TRX・LTC のアドレス欄は**カンマ区切りで複数入れられる**（`oAddrs()` が分割する）。ソラナのステーク用アカウントはここに足す。`ethAddr` は1つだけ（ETH・stLINK の取得が単一アドレス前提のため）。
+SOL・TRX・LTC のアドレス欄は**カンマ区切りで複数入れられる**（`oAddrs()` が分割する）。ソラナのステーク用アカウントは自動で探すので足さなくてよい（足しても二重には数えない）。`ethAddr` は1つだけ（ETH・stLINK の取得が単一アドレス前提のため）。
 
 ### 目標比率（`S.target`）
 
@@ -77,7 +77,8 @@ solAddr   ソラナ
 trxAddr   トロン
 ltcAddr   ライトコイン
 stakedEth     ステーク中ETH（手入力・Trust Nodes）
-stakedSol     ステーク中SOL（手入力・Trust Wallet）。その他コインのSOL枚数に加算される
+stakedSol     ステーク中SOL（手入力）。**自動でステーク分が取れているとき（C.bal.staked.SOL > 0）は使わない**（二重に数えないため）。
+              取れないときだけ、その他コインのSOL枚数に加算される。使う量は solStaked() で取る
 manual        {btc, eth, link} 自動で取れない分の手入力
 others        その他コイン（手入力ぶんの枚数 q を持つ）
 target        {btc:30, eth:20, link:40, other:10}
@@ -123,7 +124,8 @@ at     記録した時刻
 
 ```
 prices   CoinGecko の価格
-bal      {eth, stlink, btc, other:{SOL,TRX,AAVE,LTC,UNI,AVAX}, staked:{TRX}}
+bal      {eth, stlink, btc, other:{SOL,TRX,AAVE,LTC,UNI,AVAX}, staked:{TRX, SOL}}
+solScan  ソラナのステーク用アカウント探しの記録 {ウォレット: {acc:[見つけたアカウント], top, bot:読んだ範囲の新旧の署名, done}}
 apr      {eth, link, sol, trx, src}
 chart    価格グラフ {'<id>/<days>': {at, p:[{t, v}, …]}}。1時間キャッシュ
 t        各取得の最終時刻。t.last は「試した」時刻、t.prices は「価格が取れた」時刻。
@@ -142,7 +144,7 @@ t        各取得の最終時刻。t.last は「試した」時刻、t.prices �
 | 価格の予備（CoinGecko が取れないとき） | `api.coinbase.com/v2/exchange-rates?currency=JPY`（`1 / rates[記号]` が円の価格。BTC・ETH・LINK・SOL・AAVE・LTC・UNI・AVAX と USD。**TRX・NAORIS は無い**。24h変化率も無い） |
 | ETH・stLINK・AAVE・UNI 残高 | Ethereum JSON-RPC（`ethereum-rpc.publicnode.com` → `eth.llamarpc.com` → `rpc.ankr.com/eth`） |
 | AVAX 残高 | `api.avax.network/ext/bc/C/rpc`（`eth_getBalance`） |
-| SOL 残高 | `solana-rpc.publicnode.com`（`getBalance`） |
+| SOL 残高・ステーク分 | `solana-rpc.publicnode.com`（`getMultipleAccounts`・`getSignaturesForAddress`・`getTransaction`） |
 | TRX 残高 | `api.trongrid.io/v1/accounts/{addr}`（`balance` + `frozenV2`、単位は sun＝1e6） |
 | BTC 残高 | `mempool.space/api/address/{addr}` → 失敗時 `blockstream.info/api/address/{addr}` |
 | LTC 残高 | `litecoinspace.org/api/address/{addr}`（mempool.space と同じ形） |
@@ -162,7 +164,12 @@ t        各取得の最終時刻。t.last は「試した」時刻、t.prices �
 - **CoinGecko の id は推測しない。** NAORIS は `naoris-protocol` ではなく `naoris`。間違っていても `simple/price` はエラーを返さず、そのキーを黙って省くだけなので価格0になって気づきにくい。id を変えるときは `migrate()` の `ALIAS` に旧idを登録して、保存済みの枚数を失わないこと
 - **DefiLlama のプロジェクト名は変わる。** 以前は `stake.link` だったが現在は `stake.link-liquid`。完全一致で絞ると静かに壊れるので、前方一致（`/^stake\.link/i`）で見ること
 - **SOLとTRXのネイティブステーキング年率は、どこも公開APIを出していない。** SOLは DefiLlama にあるSolanaのリキッドステーキング（JITOSOL・MSOL・INF・BSOL）の中央値で代用する。TRXは TronGrid の `listwitnesses` から `((128 + 8) × 28800 × 365) ÷ 上位127SRの得票合計 × 100` で計算する（128＝投票報酬、8＝ブロック報酬、28800＝1日のブロック数）。実際は投票先の還元率ぶん下がるので、画面にもその旨を出している
-- **SOLのステーク分だけは `S.stakedSol` に手入力してもらい、その他コインのSOL枚数に足している。** ステークアカウントを列挙するAPIが使えないため（上の項目）。TRXは `frozenV2` で自動で取れるので手入力欄はない
+- **SOLのステーク分は、ウォレットの取引履歴から探している（`fetchSol()` / `solScan()`）。** ステーキングするとSOLはウォレットとは別の「ステーク用アカウント」に移り、ウォレットの `getBalance` には入らない。持ち主から一発で探す `getProgramAccounts` は、キー不要のRPC（publicnode・公式・drpc・ankr・onfinality・helius）ではどこも断られる。なので：
+  1. `getSignaturesForAddress` でウォレットの取引を新しい方・古い方へ40件ずつ取る（古い履歴は更新のたびに読み進め、`C.solScan` に読んだ範囲を覚える）
+  2. `getTransaction` で中身を見て、ステークの命令に出てくるアカウント（`stakeAccount`・`newSplitAccount` など）を拾う
+  3. `getMultipleAccounts`（jsonParsed）で、持ち主が Stake プログラムで、権限者がそのウォレットのものだけ数える。閉じたものは一覧から外す
+- **publicnode の制限：`getTransaction` はバッチで1件まで（なので1件ずつ5本並べる）、`getMultipleAccounts` は1回10件まで。** 超えると 400/403 になる
+- TRXは `frozenV2` で自動で取れるので手入力欄はない
 
 ---
 
@@ -257,7 +264,7 @@ buzz(n) / tick()  振動（下記）
 - CoinGecko が休み中（`cgHold`）は取りにいかず、明けたら自動で取りにいく
 - **キャッシュが古くなっていたら、出したまま裏で取り直す**（`chartTtl()`）。取れなかった組み合わせは `pxFail` に時刻を控えて60秒は再試行しない。**これを外すと、取得に失敗したときに取りにいき続ける**（`renderPrice()` → `fetchChart()` 失敗 → `renderPrice()` の輪になる）
 
-ステークタブは4つ：ETH（`S.stakedEth`・手入力）/ stLINK（`C.bal.stlink`・自動）/ SOL（`S.stakedSol`・手入力）/ TRX（`C.bal.staked.TRX`・自動）
+ステークタブは4つ：ETH（`S.stakedEth`・手入力）/ stLINK（`C.bal.stlink`・自動）/ SOL（`solStaked()`・自動、取れなければ手入力）/ TRX（`C.bal.staked.TRX`・自動）
 
 **描くのは今見ている画面だけ**（`render()` → `paint()`）。ほかの画面は `dirty` に入れておき、タブを開いたときに描く。
 以前はタブを押すたび・更新のたびに全画面（グラフ込み）を描き直していて、これがもたつきの元だった。
@@ -293,7 +300,7 @@ Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。
 - **積立の記録（`S.buys`）** — Plan の「買った」ボタンで、いまの振り分けをそのまま記録する。チェックを入れておくと `S.manual` にも枚数を足す（取引所で買った場合）
 - **元本（`costOf`）** — `S.openCost`（記録を付ける前から持っていた分）＋ `S.buys`。**openCost を入れてもらわないと損益が過大に出る**ので、記録枚数と実際の保有が1%以上ずれていたら警告を出している
 - **`vsTarget()` の前提** — BTC・ETH・LINK の価格は `total × r[k] ÷ q[k]` で記録から逆算している。その他は値動きなしとみなす。実績には期間中の積立が入っているので、それを引いてから比べる。**あくまで試算なので、画面にも前提を書いてある。消さないこと**
-- **`rewardsOf()`** — `ownApr()` と同じ 0〜+0.3%/日 の考え方。ETHとSOLのステーク枚数は手入力なので、ユーザーが更新したときしか増えない（画面にもそう書いてある）
+- **`rewardsOf()`** — `ownApr()` と同じ 0〜+0.3%/日 の考え方。ETHのステーク枚数は手入力なので（SOLも自動で取れないときは手入力）、ユーザーが更新したときしか増えない（画面にもそう書いてある）
 - **記録の手動追加・修正** — 同じ日付は上書き。既存の日を直すときは比率をそのままに、枚数だけ金額の比で伸縮させる。新規なら今の比率を使う
 
 ### 入力

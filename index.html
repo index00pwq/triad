@@ -435,9 +435,9 @@ textarea{min-height:96px;font-size:13px}
       <section class="sub">
 
       <h3>Manual Entry</h3>
-      <p class="lead">自動で取れない分を足します。ステーキング中のETHとSOLは、Trust Walletのステーキング画面に出ている枚数を入れてください。TRXのステーク分は自動で取れるので入力は不要です。</p>
+      <p class="lead">自動で取れない分を足します。ステーキング中のETHは、Trust Walletのステーキング画面に出ている枚数を入れてください。SOLとTRXのステーク分は、ウォレットのアドレスから自動で取れるので入力は不要です。</p>
       <div class="field"><label for="stakedEth">ステーキング中のETH（Trust Nodes）</label><input id="stakedEth" inputmode="decimal"></div>
-      <div class="field"><label for="stakedSol">ステーキング中のSOL（Trust Wallet）</label><input id="stakedSol" inputmode="decimal"></div>
+      <div class="field"><label for="stakedSol">ステーキング中のSOL（自動で取れないときだけ）</label><input id="stakedSol" inputmode="decimal"><div class="addr" id="an-stakedSol"></div></div>
       <div class="grid2">
         <div class="field"><label for="mBtc">BTC（取引所など）</label><input id="mBtc" inputmode="decimal"></div>
         <div class="field"><label for="mEth">ETH（取引所など）</label><input id="mEth" inputmode="decimal"></div>
@@ -668,6 +668,7 @@ const STLINK = '0xb8b295df2cd735b15be5eb419517aa626fc43cd5';
 const RPCS = ['https://ethereum-rpc.publicnode.com','https://eth.llamarpc.com','https://rpc.ankr.com/eth'];
 const AVAX_RPC = 'https://api.avax.network/ext/bc/C/rpc';
 const SOL_RPC = 'https://solana-rpc.publicnode.com';
+const STAKE_PG = 'Stake11111111111111111111111111111111111111';
 const TRX_API = 'https://api.trongrid.io/v1/accounts/';
 const LTC_API = 'https://litecoinspace.org/api/address/';
 const KEY = 'triad.v1', CKEY = 'triad.cache.v1';
@@ -962,6 +963,95 @@ async function fetchApr() {
   if (!got) throw new Error('apr');
   C.t.apr = Date.now();
 }
+/* ソラナの残高とステーク分。
+   ステーキングすると、SOLはウォレットとは別の「ステーク用アカウント」に移る。ウォレットの残高（getBalance）には入らない。
+   ステーク用アカウントを持ち主から一発で探す呼び方（getProgramAccounts）は、キー不要のRPCではどこも断られる。
+   なので、ウォレットの取引履歴を読んで、ステークの取引に出てくるアカウントを拾い、C.solScan に覚えておく。
+   1回の更新で読むのは新しい取引＋古い方へ40件ずつ。古い履歴は更新のたびに少しずつ読み進める。
+   publicnode は getTransaction をまとめて頼む（バッチ）のを断るので、1件ずつ5本並べて取る */
+async function solRpc(calls) {
+  const j = await getJSON(SOL_RPC, {method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify(calls.map((c, i) => ({jsonrpc:'2.0', id:i, method:c[0], params:c[1]})))}, 20000);
+  if (!Array.isArray(j)) throw new Error('SOL');
+  const out = new Array(calls.length).fill(null);
+  /* 断られた分は undefined（null は「無い」という正しい答え） */
+  j.forEach(r => { if (r && r.id >= 0 && r.id < calls.length) out[r.id] = r.error ? undefined : r.result; });
+  return out;
+}
+const solAccts = async list => {
+  const out = [];
+  /* publicnode は1回10件まで */
+  for (let i = 0; i < list.length; i += 10) {
+    const [r] = await solRpc([['getMultipleAccounts', [list.slice(i, i + 10), {encoding:'jsonParsed'}]]]);
+    if (!r || !Array.isArray(r.value)) throw new Error('SOL');
+    out.push(...r.value);
+  }
+  return out;
+};
+const stakeOf = (acc, owner) => {
+  if (!acc || acc.owner !== STAKE_PG) return false;
+  const au = acc.data && acc.data.parsed && acc.data.parsed.info && acc.data.parsed.info.meta && acc.data.parsed.info.meta.authorized;
+  return !owner || (au && (au.withdrawer === owner || au.staker === owner));
+};
+async function solScan(a) {
+  if (!C.solScan || typeof C.solScan !== 'object') C.solScan = {};
+  const st = C.solScan[a] || (C.solScan[a] = {acc:[], top:null, bot:null, done:false});
+  const N = 40;
+  const pages = [['getSignaturesForAddress', [a, st.top ? {limit:N, until:st.top} : {limit:N}]]];
+  if (st.top && !st.done && st.bot) pages.push(['getSignaturesForAddress', [a, {limit:N, before:st.bot}]]);
+  const [newer, older] = await solRpc(pages);
+  if (!Array.isArray(newer)) throw new Error('SOL');
+  const sigs = newer.concat(Array.isArray(older) ? older : []).filter(x => x && !x.err).map(x => x.signature);
+  const found = new Set();
+  let next = 0, bad = 0;
+  const work = async () => {
+    while (next < sigs.length) {
+      const g = sigs[next++];
+      let t;
+      try { [t] = await solRpc([['getTransaction', [g, {encoding:'jsonParsed', maxSupportedTransactionVersion:0}]]]); }
+      catch (e) { bad++; continue; }
+      if (t === undefined) { bad++; continue; }
+      if (!t || !t.transaction) continue;
+      const ins = (t.transaction.message.instructions || []).concat(...((t.meta && t.meta.innerInstructions) || []).map(x => x.instructions || []));
+      ins.forEach(x => {
+        const info = x && x.program === 'stake' && x.parsed && x.parsed.info;
+        if (info) ['stakeAccount', 'newSplitAccount', 'destination', 'source'].forEach(k => { if (typeof info[k] === 'string' && info[k] !== a) found.add(info[k]); });
+      });
+    }
+  };
+  await Promise.all([work(), work(), work(), work(), work()]);
+  /* 取りこぼしたら、読んだ印を進めない（次の更新で読み直す） */
+  if (bad) { found.forEach(x => { if (!st.acc.includes(x)) st.acc.push(x); }); throw new Error('SOL'); }
+  /* 最初の1ページで終わったか、古い方のページが満杯でなければ、履歴は読み切り */
+  if (!st.top) { st.bot = newer.length ? newer[newer.length - 1].signature : null; st.done = newer.length < N; }
+  else if (Array.isArray(older)) { if (older.length) st.bot = older[older.length - 1].signature; st.done = older.length < N; }
+  if (newer.length) st.top = newer[0].signature;
+  found.forEach(x => { if (!st.acc.includes(x)) st.acc.push(x); });
+  return st;
+}
+async function fetchSol(addrs) {
+  /* 入っているアドレスそのものを見る。ステーク用アカウントのアドレスを直接入れている人もいる */
+  const own = await solAccts(addrs);
+  let liquid = 0, staked = 0;
+  const seen = new Set(), wallets = [];
+  own.forEach((acc, i) => {
+    const lam = acc ? +acc.lamports || 0 : 0;
+    if (stakeOf(acc)) { staked += lam / 1e9; seen.add(addrs[i]); }
+    else { liquid += lam / 1e9; wallets.push(addrs[i]); }
+  });
+  /* ウォレットから、そのウォレットが持ち主のステーク用アカウントを探す。探せなくても残高は出す */
+  for (const a of wallets) {
+    let st;
+    try { st = await solScan(a); } catch (e) { st = C.solScan && C.solScan[a]; }
+    const cand = st ? st.acc.filter(x => !seen.has(x)) : [];
+    if (!cand.length) continue;
+    const accs = await solAccts(cand);
+    /* 閉じた・持ち主が変わったアカウントは覚えている一覧から外す */
+    st.acc = st.acc.filter(x => seen.has(x) || accs[cand.indexOf(x)] && stakeOf(accs[cand.indexOf(x)], a));
+    accs.forEach((acc, i) => { if (stakeOf(acc, a)) { staked += (+acc.lamports || 0) / 1e9; seen.add(cand[i]); } });
+  }
+  return {sum:liquid + staked, staked};
+}
 async function fetchOthers() {
   const targets = S.others.filter(isAuto);
   if (!targets.length) return 'skip';
@@ -969,6 +1059,11 @@ async function fetchOthers() {
   const post = (u, body) => getJSON(u, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)});
   const res = await Promise.allSettled(targets.map(async o => {
     let sum = 0, staked = 0;
+    if (o.chain === 'sol') {
+      const r = await fetchSol(oAddrs(o));
+      C.bal.other[o.sym] = r.sum; C.bal.staked.SOL = r.staked;
+      return;
+    }
     for (const a of oAddrs(o)) {
       if (o.chain === 'erc20') {
         sum += fromRaw(await rpc('eth_call', [{to:o.contract, data:balData(a)}, 'latest']), o.dec || 18);
@@ -976,10 +1071,6 @@ async function fetchOthers() {
         const j = await post(AVAX_RPC, {jsonrpc:'2.0', id:1, method:'eth_getBalance', params:[a, 'latest']});
         if (typeof j.result !== 'string') throw new Error('AVAX');
         sum += fromRaw(j.result, 18);
-      } else if (o.chain === 'sol') {
-        const j = await post(SOL_RPC, {jsonrpc:'2.0', id:1, method:'getBalance', params:[a]});
-        if (!j.result || typeof j.result.value !== 'number') throw new Error('SOL');
-        sum += fromRaw(j.result.value, 9);
       } else if (o.chain === 'trx') {
         const j = await getJSON(TRX_API + encodeURIComponent(a));
         if (!Array.isArray(j.data)) throw new Error('TRX');
@@ -1062,7 +1153,7 @@ function snapshot() {
     const hasAuto = isAuto(o);
     const autoQ = hasAuto && C.bal.other && C.bal.other[o.sym] != null ? C.bal.other[o.sym] : 0;
     const manQ = num(o.q);
-    const stkQ = o.id === 'solana' ? num(S.stakedSol) : 0;
+    const stkQ = o.id === 'solana' && !(solAuto() > 0) ? num(S.stakedSol) : 0;
     const q = autoQ + manQ + stkQ;
     return {...o, q, autoQ, manQ, stkQ, hasAuto, p, vAuto:autoQ * p, vMan:manQ * p, vStk:stkQ * p, v:q * p};
   });
@@ -1145,7 +1236,7 @@ function recordToday(sn) {
   const rec = {d, total:Math.round(sn.total),
     r:{btc:+sn.r.btc.toFixed(4), eth:+sn.r.eth.toFixed(4), link:+sn.r.link.toFixed(4), other:+sn.r.other.toFixed(4)},
     q:{btc:sn.q.btc, eth:sn.q.eth, link:sn.q.link}, sl:C.bal.stlink || 0,
-    sq:{eth:num(S.stakedEth), sol:num(S.stakedSol), trx:(C.bal.staked && C.bal.staked.TRX) || 0},
+    sq:{eth:num(S.stakedEth), sol:solStaked(), trx:(C.bal.staked && C.bal.staked.TRX) || 0},
     at:Date.now()};
   S.history = S.history.filter(h => h.d !== d).concat(rec).sort((a, b) => a.d < b.d ? -1 : 1);
   if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
@@ -1222,8 +1313,10 @@ function detail(k, sn) {
     lines = [];
     (S.sort === 'value' ? sn.others.slice().sort((a, b) => b.v - a.v) : sn.others.slice()).forEach(o => {
       const d = o.q >= 1000 ? 2 : 6;
-      /* TRXは自動取得した中にステーク中（凍結）の分が混ざっているので分けて見せる */
-      const frz = o.sym === 'TRX' && C.bal.staked && C.bal.staked.TRX > 0 ? Math.min(C.bal.staked.TRX, o.autoQ) : 0;
+      /* TRX・SOLは自動取得した中にステーク中の分が混ざっているので分けて見せる */
+      /* SOLも同じ。自動で見つけたステーク用アカウントの分 */
+      const sk = (o.sym === 'TRX' || o.sym === 'SOL') && C.bal.staked ? +C.bal.staked[o.sym] || 0 : 0;
+      const frz = sk > 0 ? Math.min(sk, o.autoQ) : 0;
       if (o.autoQ - frz > 0) lines.push({n:o.sym + '（ウォレット）', q:o.autoQ - frz, u:o.sym, v:(o.autoQ - frz) * o.p, d});
       if (frz > 0) lines.push({n:o.sym + '（ステーキング中）', q:frz, u:o.sym, v:frz * o.p, d});
       if (o.stkQ > 0) lines.push({n:o.sym + '（ステーキング中）', q:o.stkQ, u:o.sym, v:o.vStk, d});
@@ -1443,6 +1536,9 @@ function vsTarget() {
 }
 const openStk = new Set();   /* Stake の行の開閉。保存しない */
 let stkItems = [];
+/* ステーク中のSOL。アドレスから自動で取れていればそれを使い、手入力は使わない（二重に数えないため） */
+const solAuto = () => (C.bal.staked && C.bal.staked.SOL) || 0;
+const solStaked = () => solAuto() > 0 ? solAuto() : num(S.stakedSol);
 const stkApr = it => {
   const ov = S.aprOverride[it.k], own = it.k === 'link' ? ownApr() : null;
   return ov != null && ov !== '' ? num(ov) : (own ? own.apr : C.apr[it.k]);
@@ -1451,10 +1547,12 @@ function renderStake(sn) {
   const items = [
     {k:'eth', sym:'ETH', unit:'ETH', earn:'ETH', amt:num(S.stakedEth), px:sn.px.eth, dq:5, dk:3, dy:4, note:'Trust Nodesでステーキング中'},
     {k:'link', sym:'stLINK', unit:'stLINK', earn:'LINK', amt:C.bal.stlink, px:sn.px.link, dq:2, dk:1, dy:1, note:'stake.linkで受け取ったstLINK'},
-    {k:'sol', sym:'SOL', unit:'SOL', earn:'SOL', amt:num(S.stakedSol), px:sn.px.sol, dq:4, dk:2, dy:2, note:'Trust Walletでステーキング中（手入力）'},
+    {k:'sol', sym:'SOL', unit:'SOL', earn:'SOL', amt:solStaked(), px:sn.px.sol, dq:4, dk:2, dy:2, note:solAuto() > 0 ? 'ステーク用アカウントの残高（自動）' : 'Trust Walletでステーキング中（手入力）'},
     {k:'trx', sym:'TRX', unit:'TRX', earn:'TRX', amt:(C.bal.staked && C.bal.staked.TRX) || 0, px:sn.px.trx, dq:2, dk:0, dy:0, note:'Trust Walletでステーキング中（凍結分・自動）'}
   ];
   stkItems = items;
+  /* ステークしていなくても持っている分は出す */
+  const hold = it => { const o = sn.others.find(x => x.sym === it.sym); return o ? o.q : 0; };
   let yr = 0;
   $('stakes').innerHTML = items.map(it => {
     const auto = C.apr[it.k], ov = S.aprOverride[it.k], own = it.k === 'link' ? ownApr() : null;
@@ -1470,7 +1568,7 @@ function renderStake(sn) {
         <span class="dot" style="background:${SCOL[it.k]}"></span>
         <div class="nm">${esc(it.sym)}<span class="chev" aria-hidden="true">▼</span></div>
         <div class="apr2">${apr ? apr.toFixed(2) : '—'}<small>%</small></div>
-        <div class="q num">${it.amt ? esc(qty(it.amt, it.dq)) + ' ' + esc(it.unit) : '枚数なし'}${gain ? '　1年で +' + esc(qty(gain, it.dq)) + ' ' + esc(it.earn) : ''}</div>
+        <div class="q num">${it.amt ? esc(qty(it.amt, it.dq)) + ' ' + esc(it.unit) : hold(it) > 0 ? '保有 ' + esc(qty(hold(it), it.dq)) + ' ' + esc(it.unit) + '・ステーク中の分なし' : '枚数なし'}${gain ? '　1年で +' + esc(qty(gain, it.dq)) + ' ' + esc(it.earn) : ''}</div>
         <div class="y">${gain && it.px ? '+' + mny(gain * it.px) : ''}</div>
       </div>
       <div class="skd${op ? ' open' : ''}" id="skd-${it.k}"${op ? '' : ' inert'}><div class="skin">
@@ -1703,6 +1801,8 @@ function renderSet() {
   set('ethAddr', S.ethAddr); set('btcAddr', S.btcAddr); set('stakedEth', S.stakedEth);
   set('solAddr', S.solAddr); set('trxAddr', S.trxAddr); set('ltcAddr', S.ltcAddr);
   set('stakedSol', S.stakedSol);
+  $('an-stakedSol').textContent = solAuto() > 0
+    ? 'アドレスから ' + qty(solAuto(), 4) + ' SOL 見つかりました' + (num(S.stakedSol) ? '。この欄の値は二重にならないよう使っていません' : '') : '';
   document.querySelectorAll('[data-hp]').forEach(b => b.classList.toggle('on', (b.dataset.hp === '1') === (S.haptic !== false)));
   document.querySelectorAll('[data-cur]').forEach(b => b.classList.toggle('on', b.dataset.cur === S.cur));
   document.querySelectorAll('[data-sort]').forEach(b => b.classList.toggle('on', b.dataset.sort === S.sort));
