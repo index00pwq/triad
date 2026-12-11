@@ -621,12 +621,25 @@ html.pxv .tabs nav::before{opacity:.35}
 .dwrap.open>.din,.skd.open>.skin{opacity:1;transform:none;transition-delay:.05s}
 .chev{display:inline-block;transition:transform .36s var(--ease)}
 [aria-expanded=true] .chev{transform:rotate(180deg)}
-/* 画面を切り替えたら、カードが少しずつずれて下から上がってくる */
-.view.on>*{animation:vin .38s var(--ease) both}
-.view.on>*:nth-child(2){animation-delay:.04s}
-.view.on>*:nth-child(3){animation-delay:.08s}
-.view.on>*:nth-child(n+4){animation-delay:.12s}
-@keyframes vin{from{opacity:0;transform:translate3d(0,14px,0)}to{opacity:1;transform:none}}
+/* 画面の切り替え。画面ごと1枚で動かす（カードごとに動かすと動く層が増えて重い）。
+   タブ同士はその場でふわっと、チャート画面へは右から入り、戻るときは左から戻る。
+   fill は backwards（終わったら動きの値を残さない。残すと端から引いて戻るときの transform が効かなくなる） */
+/* 見ていない画面は display:none ではなく content-visibility:hidden で隠す。中身の配置（レイアウト）を覚えたままにできるので、
+   タブを開いた瞬間に配置を計算し直さずに済む。対応していない古い端末は今までどおり display:none */
+@supports (content-visibility:hidden){
+  .view{display:block;content-visibility:hidden;height:0;padding-top:0}
+  .view.on{content-visibility:visible;height:auto;padding-top:8px}
+}
+.view.on{animation:vin .24s var(--ease) backwards}
+html[data-nav=push] .view.on{animation:vpush .34s var(--ease) backwards}
+html[data-nav=pop] .view.on{animation:vpop .3s var(--ease) backwards}
+::view-transition-old(root),::view-transition-new(root){animation-duration:.32s;animation-timing-function:var(--ease)}
+@keyframes vin{from{opacity:0;transform:translate3d(0,8px,0)}}
+@keyframes vpush{from{opacity:0;transform:translate3d(40px,0,0)}}
+@keyframes vpop{from{opacity:.3;transform:translate3d(-28px,0,0)}}
+/* 長押しで文字選択やメニューが出ないように（ボタン・タブ・行）。入力欄は選べるまま */
+button,.tabs,.chips,.pxrow,.skrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea{-webkit-user-select:text;user-select:text}
 /* チャート画面：コインをめくると、めくった向きから入ってくる。期間を変えたらその場で入れ替わる */
 .in-r{animation:inr .38s var(--ease) both}
 .in-l{animation:inl .38s var(--ease) both}
@@ -698,7 +711,13 @@ const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ? Object.assign(structuredClone(d), v) : structuredClone(d); } catch(e) { return structuredClone(d); } };
 const S = load(KEY, DEF);
 const C = load(CKEY, {prices:{}, bal:{eth:0, stlink:0, btc:0, other:{}, staked:{}}, apr:{eth:null, link:null, sol:null, trx:null, src:{}}, t:{}});
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+const save = () => { clearTimeout(saveT); saveT = 0; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+/* 画面の切り替えのような軽い変更は、まとめて少しあとに書く（書き込みは履歴ごと文字にするので、指の動きのたびにやると重い）。
+   閉じる・裏に回るときは必ず書き出す */
+let saveT = 0;
+const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(save, 400); };
+addEventListener('pagehide', () => { if (saveT) save(); });
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && saveT) save(); });
 const saveC = () => { try { localStorage.setItem(CKEY, JSON.stringify(C)); } catch(e) {} };
 
 const $ = id => document.getElementById(id);
@@ -1132,6 +1151,8 @@ function runJobs(keys, byUser) {
     recordToday(snapshot());
     /* 自分で更新したときは、見ているチャートも取り直す */
     if (byUser && S.view === 'px') pxForce = true;
+    /* スクロール中に描き直すと引っかかるので、指が離れて止まるまで待つ */
+    await handFree();
     render();
     if (byUser) buzz(ng() ? 2 : 1);
   })().finally(() => { busy = null; });
@@ -1444,8 +1465,11 @@ function renderPL(sn) {
     : '<p class="empty">まだありません。積立を実行したら「この内容で買った」を押すと、元本と損益が出るようになります。</p>';
 }
 function lineChart(svg, series, opt) {
+  /* 同じデータ・同じ大きさなら描き直さない。タブを開くたびに大きさの監視が呼ばれるため */
+  svg._wh = '';
   const draw = () => {
     const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+    if (svg._wh === W + 'x' + H) return; svg._wh = W + 'x' + H;
     const pl = 46, pr = 12, pt = 12, pb = 26;
     const xs = opt.x, n = xs.length;
     const all = series.flatMap(s => s.y).concat(opt.extra || []);
@@ -1476,8 +1500,10 @@ function lineChart(svg, series, opt) {
 }
 /* 4分類を積み上げた面グラフ（金額） */
 function stackChart(svg, H) {
+  svg._wh = '';
   const draw = () => {
     const W = svg.clientWidth, Hp = svg.clientHeight; if (!W) return;
+    if (svg._wh === W + 'x' + Hp) return; svg._wh = W + 'x' + Hp;
     const pl = 46, pr = 12, pt = 12, pb = 26, n = H.length;
     const hi = Math.max(1, ...H.map(h => h.total)) * 1.03;
     const X = i => pl + (n < 2 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1));
@@ -1977,9 +2003,40 @@ function render() {
   renderTop(sn);
   Object.keys(PAINT).forEach(k => dirty.add(k));
   paint();
+  prepaint();
 }
+/* 指が触れている・スクロール中かどうか。重い描画はこの間は待つ（スクロールを途中で止めないため） */
+let touching = false, lastScroll = 0;
+addEventListener('touchstart', () => { touching = true; }, {passive:true, capture:true});
+addEventListener('touchend', () => { touching = false; }, {passive:true, capture:true});
+addEventListener('touchcancel', () => { touching = false; }, {passive:true, capture:true});
+addEventListener('scroll', () => { lastScroll = performance.now(); }, {passive:true});
+const handBusy = () => touching || performance.now() - lastScroll < 180;
+const handFree = () => new Promise(r => { const w = () => handBusy() ? setTimeout(w, 150) : r(); w(); });
+/* 見ていない画面は、手が空いているときに1つずつ先に描いておく。
+   タブを押した瞬間に描かずに済むので、切り替えが引っかからない。チャート画面は取得を伴うので先に描かない */
+let preT = 0;
+function prepaint() {
+  clearTimeout(preT);
+  const step = () => {
+    if (handBusy()) { preT = setTimeout(step, 200); return; }
+    const v = [...dirty].find(k => k !== 'px' && k !== S.view);
+    if (!v || !window._sn) return;
+    dirty.delete(v); PAINT[v](window._sn);
+    /* 中の要素の位置を一度読むと、隠れたままでも配置が計算されて覚えられる */
+    const last = $('v-' + v) && $('v-' + v).lastElementChild; if (last) void last.offsetTop;
+    preT = setTimeout(step, 60);
+  };
+  preT = setTimeout(step, 300);
+}
+/* タブごとのスクロール位置。戻ってきたら元の場所から（チャート画面から Assets に戻ると、Unit Prices のところに戻る） */
+const scrollMem = {};
 function show(v) {
-  S.view = v; save();
+  const prev = S.view;
+  if (prev !== v) scrollMem[prev] = window.scrollY;
+  /* 動きの向き：チャート画面へは「進む」、そこから出るときは「戻る」、タブ同士はその場で */
+  document.documentElement.dataset.nav = v === 'px' && prev !== 'px' ? 'push' : prev === 'px' && v !== 'px' ? 'pop' : 'tab';
+  S.view = v; saveSoon();
   document.querySelectorAll('.view').forEach(e => e.classList.toggle('on', e.id === 'v-' + v));
   /* チャート画面はタブを持たないので、来た道の Assets を点けておく */
   const tv = v === 'px' ? 'home' : v;
@@ -1987,12 +2044,17 @@ function show(v) {
   document.documentElement.classList.toggle('pxv', v === 'px');
   /* 下のタブの印を、選んだタブの位置へ滑らせる */
   document.querySelector('.tabs nav').style.setProperty('--ti', Math.max(0, ['home', 'plan', 'stake', 'hist', 'set'].indexOf(tv)));
-  window.scrollTo(0, 0);
   if (!window._sn) render(); else paint();
+  window.scrollTo(0, prev === v || v === 'px' ? 0 : scrollMem[v] || 0);
 }
 
 /* ---------- events ---------- */
-document.querySelector('.tabs').addEventListener('click', e => { const b = e.target.closest('button'); if (b) show(b.dataset.v); });
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  /* 今いるタブをもう一度押したら、いちばん上へ滑らかに戻る（iPhoneのアプリと同じ） */
+  if (b.dataset.v === S.view) { window.scrollTo({top:0, behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'}); return; }
+  show(b.dataset.v);
+});
 document.addEventListener('click', e => {
   const g = e.target.closest('[data-go]');
   if (g) {
@@ -2035,7 +2097,7 @@ document.addEventListener('click', e => {
   }
   const h = e.target.closest('[data-h]'); if (h) { S.hmode = h.dataset.h; save(); renderHist(); }
   const hd = e.target.closest('[data-hd]'); if (hd) { S.hdays = +hd.dataset.hd; save(); renderHist(); }
-  const px = e.target.closest('[data-px]'); if (px) { S.pcoin = px.dataset.px; save(); show('px'); }
+  const px = e.target.closest('[data-px]'); if (px) { S.pcoin = px.dataset.px; show('px'); }
   const pd = e.target.closest('[data-pd]'); if (pd && +pd.dataset.pd !== +S.pdays) { S.pdays = +pd.dataset.pd; pxDir = 'in'; save(); renderPrice(); }
   /* 透明ラベルのタップ。本物のボタンの代わりにここで動かす（上のコメント【A】） */
   const hv = e.target.closest('[data-hap]');
@@ -2321,7 +2383,11 @@ function applyTheme() {
 }
 $('theme').addEventListener('click', () => {
   S.theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
-  save(); applyTheme(); render();
+  save();
+  /* 明暗の切り替えは、対応している端末ではふわっと入れ替える（View Transitions）。無ければ一瞬で */
+  const swap = () => { applyTheme(); render(); };
+  if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(swap);
+  else swap();
 });
 try { matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { if (S.theme === 'auto') applyTheme(); }); } catch(e) {}
 applyTheme();
@@ -2346,10 +2412,44 @@ addEventListener('offline', () => renderTop(window._sn || snapshot()));
   } catch(e) {}
 })();
 
+/* ---------- チャート画面：左端から右へ引くと戻る（iPhoneの「戻る」と同じ） ----------
+   画面が指についてくる。3分の1を超えるか、素早く払えば戻る。足りなければ元の位置へ戻る */
+{
+  const pv = $('v-px'), EDGE = 24;
+  let x0 = 0, y0 = 0, t0 = 0, dx = 0, on = false, dir = '';
+  const put = (x, anim) => {
+    pv.style.transition = anim ? 'transform .26s var(--ease), opacity .26s var(--ease)' : 'none';
+    pv.style.transform = x ? 'translate3d(' + x.toFixed(1) + 'px,0,0)' : '';
+    pv.style.opacity = x ? String(Math.max(.4, 1 - x / innerWidth * .8)) : '';
+  };
+  pv.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    on = e.touches.length === 1 && t.clientX <= EDGE;
+    if (on) { x0 = t.clientX; y0 = t.clientY; t0 = performance.now(); dx = 0; dir = ''; }
+  }, {passive:true});
+  pv.addEventListener('touchmove', e => {
+    if (!on) return;
+    const t = e.touches[0]; dx = t.clientX - x0; const dy = t.clientY - y0;
+    if (!dir) { if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return; dir = dx > Math.abs(dy) ? 'x' : 'y'; if (dir !== 'x') { on = false; return; } if (pxCrossOff) pxCrossOff(); }
+    put(Math.max(0, dx));
+  }, {passive:true});
+  const end = () => {
+    if (!on) return; on = false;
+    if (dir !== 'x') return;
+    const fast = dx > 40 && dx / Math.max(1, performance.now() - t0) > 0.5;
+    if (dx > innerWidth / 3 || fast) {
+      put(innerWidth, true);
+      setTimeout(() => { put(0); show('home'); pv.style.transition = ''; buzz(1); }, 200);
+    } else put(0, true);
+  };
+  pv.addEventListener('touchend', end, {passive:true});
+  pv.addEventListener('touchcancel', end, {passive:true});
+}
+
 /* ---------- 引っ張って更新 ---------- */
 {
   const el = $('ptr'), txt = $('ptrTxt'), dot = el.querySelector('.ptr-d'), TRIG = 64, MAX = 96;
-  let y0 = 0, on = false, v = 0, armed = false;
+  let y0 = 0, x0 = 0, dir = '', on = false, v = 0, armed = false;
   /* 引いている間は動きを付けずに指へぴったり付ける（付けると遅れてついてきて安っぽく見える）。
      離したあとだけ、しっとり戻す */
   const put = (p, anim) => {
@@ -2361,19 +2461,22 @@ addEventListener('offline', () => renderTop(window._sn || snapshot()));
   addEventListener('touchstart', e => {
     /* 裏で更新が走っていても引ける。走っている更新に合流する（runJobs が1つにまとめる） */
     if (e.touches.length !== 1 || window.scrollY > 0) { on = false; return; }
-    y0 = e.touches[0].clientY; on = true; v = 0;
+    y0 = e.touches[0].clientY; x0 = e.touches[0].clientX; dir = ''; on = true; v = 0;
   }, {passive:true});
+  /* passive（止めない）にしてある。止められる形にすると、ページ全体のスクロールが毎回この処理を待つことになり、
+     iPhoneでスクロールの出だしが引っかかる。いちばん上で下に引いても html の overscroll-behavior で何も動かないので、止める必要もない */
   addEventListener('touchmove', e => {
     if (!on) return;
-    const d = e.touches[0].clientY - y0;
+    const d = e.touches[0].clientY - y0, dx = e.touches[0].clientX - x0;
+    /* 横に動かし始めたら引っ張って更新ではない（チャートのめくり・端からの戻る） */
+    if (!dir) { if (Math.abs(d) < 6 && Math.abs(dx) < 6) return; dir = Math.abs(dx) > Math.abs(d) ? 'x' : 'y'; if (dir === 'x') { on = false; return; } }
     if (d <= 0 || window.scrollY > 0) { reset(); return; }
     v = Math.min(MAX, d * 0.5);
     put(v);
     txt.textContent = v >= TRIG ? '離して更新' : '引っ張って更新';
     if (v >= TRIG && !armed) { armed = true; buzz(1); }
     if (v < TRIG) armed = false;
-    if (e.cancelable) e.preventDefault();
-  }, {passive:false});
+  }, {passive:true});
   const go = () => {
     if (!on) return;
     const fire = v >= TRIG;
