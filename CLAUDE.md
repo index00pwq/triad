@@ -91,7 +91,8 @@ view, hmode, hdays   表示状態（hdays は 30 / 90 / 0＝全部 / -1＝月末
 hide          金額を伏せているか（目のボタン）
 cur           'jpy' | 'usd' 表示通貨。USD換算は BTC の usd/jpy 比から出す
 sort          'value'（金額順）| 'fixed'（決め打ちの順）
-interval      自動更新の間隔（分）。0 でしない。許すのは 0/5/10/30/60 だけ
+interval      自動更新の間隔（分）。0 でしない。許すのは 0/5/10/30/60 だけ。
+              開いている間は30秒ごとに見て、この間隔がたっていれば取り直す。戻ってきたときは1分たっていれば取り直す（0 ならどちらもしない）
 buys          積立の実行記録 [{d, k, yen, q}]
 openCost      {btc,eth,link} の {yen, q}。記録を付け始める前から持っていた分の元本
 otherTarget   その他の中での目標比（{SOL:3, TRX:2, …} 合計100でなくてよい）
@@ -125,7 +126,8 @@ prices   CoinGecko の価格
 bal      {eth, stlink, btc, other:{SOL,TRX,AAVE,LTC,UNI,AVAX}, staked:{TRX}}
 apr      {eth, link, sol, trx, src}
 chart    価格グラフ {'<id>/<days>': {at, p:[{t, v}, …]}}。1時間キャッシュ
-t        各取得の最終時刻
+t        各取得の最終時刻。t.last は「試した」時刻、t.prices は「価格が取れた」時刻。
+         t.pxSrc は価格の出どころ（'cg' CoinGecko / 'cb' Coinbase）。画面の「◯分前に更新」は t.prices で出す
 ```
 
 `load()` は浅いマージなので、**`DEF` に実データを書くと新規の訪問者にだけ見える＝公開漏れになる**。
@@ -136,7 +138,8 @@ t        各取得の最終時刻
 
 | 用途 | エンドポイント |
 |---|---|
-| 価格（全銘柄・JPY/USD＋24h変化率） | `api.coingecko.com/api/v3/simple/price`（`include_24hr_change=true` 付き。`jpy_24h_change` が返る） |
+| 価格（全銘柄・JPY/USD＋24h変化率） | `api.coingecko.com/api/v3/simple/price`（`include_24hr_change=true` 付き。`jpy_24h_change` が返る。20秒ごとに変わる `_` を付ける） |
+| 価格の予備（CoinGecko が取れないとき） | `api.coinbase.com/v2/exchange-rates?currency=JPY`（`1 / rates[記号]` が円の価格。BTC・ETH・LINK・SOL・AAVE・LTC・UNI・AVAX と USD。**TRX・NAORIS は無い**。24h変化率も無い） |
 | ETH・stLINK・AAVE・UNI 残高 | Ethereum JSON-RPC（`ethereum-rpc.publicnode.com` → `eth.llamarpc.com` → `rpc.ankr.com/eth`） |
 | AVAX 残高 | `api.avax.network/ext/bc/C/rpc`（`eth_getBalance`） |
 | SOL 残高 | `solana-rpc.publicnode.com`（`getBalance`） |
@@ -154,6 +157,8 @@ t        各取得の最終時刻
 - `rpc.ankr.com/avalanche` と `rpc.ankr.com/solana` はAPIキーが要る。`rpc.ankr.com/eth` だけはキー不要
 - `apilist.tronscanapi.com` は CORS が通らない。TronGrid を使うこと
 - **Solana のステーク分は `getBalance` に含まれない。** 別のステークアカウントにあるため。列挙には `getProgramAccounts` が要るが、キー不要のRPC（publicnode / mainnet-beta / onfinality / drpc）は全部これを塞いでいる。なのでステークアカウントのアドレスを `solAddr` にカンマ区切りで足すか、手入力欄に入れてもらう
+- **CoinGecko の無料APIは、同じ回線から続けて呼ぶと 429 を返す。しかもその応答には CORS の許可が付いていない**ので、ブラウザからは 429 と分からず `TypeError`（ただの通信エラー）に見える。`cg()` はオンラインなのに通信エラーなら 429 とみなして `cgHold` で1分休ませ、その間の価格は `fetchPricesCb()`（Coinbase）で取る。「更新しても価格が変わらないことが度々ある」の主な原因はこれだった
+- **CoinGecko の `simple/price` は `Cache-Control: max-age=30` と `s-maxage=60`（CDN）を返す。** ブラウザのキャッシュは `getJSON()` の `cache:'no-store'` で切り、CDN の60秒は URL に20秒ごとに変わる `_` を付けてかわしている。毎回変わる値にすると回数制限に当たりやすいので20秒単位にとどめる
 - **CoinGecko の id は推測しない。** NAORIS は `naoris-protocol` ではなく `naoris`。間違っていても `simple/price` はエラーを返さず、そのキーを黙って省くだけなので価格0になって気づきにくい。id を変えるときは `migrate()` の `ALIAS` に旧idを登録して、保存済みの枚数を失わないこと
 - **DefiLlama のプロジェクト名は変わる。** 以前は `stake.link` だったが現在は `stake.link-liquid`。完全一致で絞ると静かに壊れるので、前方一致（`/^stake\.link/i`）で見ること
 - **SOLとTRXのネイティブステーキング年率は、どこも公開APIを出していない。** SOLは DefiLlama にあるSolanaのリキッドステーキング（JITOSOL・MSOL・INF・BSOL）の中央値で代用する。TRXは TronGrid の `listwitnesses` から `((128 + 8) × 28800 × 365) ÷ 上位127SRの得票合計 × 100` で計算する（128＝投票報酬、8＝ブロック報酬、28800＝1日のブロック数）。実際は投票先の還元率ぶん下がるので、画面にもその旨を出している
@@ -164,14 +169,17 @@ t        各取得の最終時刻
 ## 実装の地図
 
 ```
-fetchPrices()  CoinGecko から MAIN + S.others の価格
+fetchPrices()  MAIN + S.others の価格。CoinGecko → だめなら Coinbase → 少し待って CoinGecko をもう1回
+cg(url)        CoinGecko を呼ぶ。429（や CORS の付かない通信エラー）なら cgHold を1分立てる
+fetchPricesCb() 予備の価格（Coinbase）。CB に対応表。無いコインは前回の値のまま
 rpc()          Ethereum RPC（複数エンドポイントを順に試す）
 fetchEth()     ethAddr から ETH残高 + stLINK残高
 fetchBtc()     btcAddr（複数可）から BTC残高を合算
 fetchOthers()  その他コインの残高。チェーンごとに分岐、1つでも失敗したら throw
 fetchApr()     ETH・stLINK・SOL・TRX の年率。12時間キャッシュ
-runJobs(keys, byUser)  指定したジョブだけ走らせる。失敗チップのタップで1つだけ取り直すのに使う
-refresh(byUser)  全部まとめて実行 → recordToday() → render()
+runJobs(keys, byUser)  指定したジョブだけ走らせる。失敗チップのタップで1つだけ取り直すのに使う。
+                **同時に1つだけ**（busy）。走っている最中に頼まれたら、その終わりを待って合流する
+refresh(byUser)  全部まとめて実行 → recordToday() → render()。自分で更新したときは、見ているチャートも取り直す（pxForce）
 
 fromRaw(raw, dec)  16進/数値の生残高を小数に（decimals対応）
 VALID / oAddr / isAuto   チェーンごとのアドレス検証と、自動取得するかの判定
@@ -186,11 +194,16 @@ renderUpx(sn)  Assets タブの Unit Prices。1枚あたりの値段と 24h 変�
 renderPrice()  チャート画面（v-px）。Unit Prices の行をタップすると開く
 pxPos(sn)      いま見ているコインを自分がどれだけ持っているか。持っていなければ null
 renderPxMine() チャート画面の My Position（保有・評価額・平均取得単価・損益）
-chartTtl(days) 価格グラフのキャッシュの寿命。「日」だけ10分、ほかは1時間
+chartTtl(days) 価格グラフのキャッシュの寿命。「日」5分・「週」15分・それより長い期間は1時間
+kick(els, cls) 入りの動き（in / in-r / in-l）を付け直す
 priceCoins()   チャート画面で横にめくれるコインの並び。pxList があればそれを使うので Unit Prices と必ず一致する
 stepCoin(d)    隣のコインへ。端までいったら反対側に回る。横スワイプと矢印キーから呼ぶ
 #pxFig のブロック  チャートの横スワイプと、長押しの十字線（touchstart / touchmove / touchend）
-render*()      画面描画（renderTop / renderHome / renderPlan / renderStake / renderHist / renderSet）
+render()       価格を計算し直して上の総額を描き、全画面に「描き直しが要る」印を付けて、今見ている画面だけ描く（paint）
+PAINT / paint() 画面ごとの描画関数の表と、印の付いた今の画面だけを描く関数。show() も paint() を呼ぶ
+render*()      各画面の描画（renderTop / renderHome / renderPlan / renderStake / renderHist / renderSet）
+setTotal(v)    総資産の数字を前の値から転がす（0.7秒）
+renderStake()  Stake の1銘柄1行と Rewards。行の開閉は openStk、グラフは開いた行だけ drawStk() で描く
 periods(sn)    1W / 1M / YTD / 最高値からの下落。窓の6割に満たない古さの記録しかなければその期間は出さない
 costOf(k)      元本と枚数（openCost + buys）
 recordBuy(sn)  いまの振り分けを buys に記録する。チェックが入っていれば manual にも足す
@@ -214,7 +227,8 @@ buzz(n) / tick()  振動（下記）
 
 - Assets：Allocation（輪と内訳）/ Unit Prices（1枚あたりの値段。行をタップするとチャート画面へ。**この並びがそのままチャート画面の横スワイプの順番になる**）
 - Plan：Monthly Plan（振り分け）/ Buy Log（積立の記録）/ Cost & P/L（元本・評価額・平均取得単価）
-- Trend：Trend（推移・Share / Value / Stack、30D / 90D / All / 月末）/ Rewards（ステークで増えた枚数）/ vs Target / Yearly
+- Stake：Staking（1年で増える見込みの合計と、1銘柄1行。タップで何年後の枚数・グラフ・年率の出どころ・年率の上書きが開く）/ Rewards（ステークで増えた枚数。1銘柄1行）
+- Trend：Trend（推移・Share / Value / Stack、30D / 90D / All / 月末）/ vs Target / Yearly
 - Settings：4つのカテゴリ（`<details class="grp">`）に畳んである。**既定は全部閉じている**
   - `#g-hold` **Holdings** — Wallets / Manual Entry / Other Coins
   - `#g-plan` **Strategy** — Target Mix / Cost Basis
@@ -238,9 +252,16 @@ buzz(n) / tick()  振動（下記）
 - チャートの下に**その期間の高値・安値**（`#pxHl`）。市場の値段なので `S.hide` では伏せない
 - その下に **My Position**（`#pxMine`）。保有枚数・評価額・平均取得単価・損益。**そのコインを持っていないときは丸ごと出さない**。平均取得単価と損益は BTC・ETH・LINK だけ（`costOf()` があるのはこの3つ）。損益の出し方は Cost & P/L と同じ「評価額 − 元本」で、記録枚数と実際の保有が1%以上ずれていたら同じ趣旨の注意を出す
 - **平均取得単価は破線でチャートにも引く**（`lineChart()` の `guides`）。グラフの範囲に入っているときだけ。**`S.hide` のときは引かない**（線の位置と目盛りから金額が読めてしまうため）。引いたときは My Position の「平均取得単価」の前に小さな破線の印を出す
+- **右端には今の価格を足して描く**（`pxPts`）。キャッシュが1時間前のものでも、チャートの最後と上の大きな数字がずれない。十字線も `pxPts` を使う
+- スワイプで次々めくっているときは、止まってから（0.26秒）取りにいく（`pxTimer`）。途中のコインまで取ると回数制限に当たる。取りにいっている間は `.pxfig.load` で薄い下地を流す
+- CoinGecko が休み中（`cgHold`）は取りにいかず、明けたら自動で取りにいく
 - **キャッシュが古くなっていたら、出したまま裏で取り直す**（`chartTtl()`）。取れなかった組み合わせは `pxFail` に時刻を控えて60秒は再試行しない。**これを外すと、取得に失敗したときに取りにいき続ける**（`renderPrice()` → `fetchChart()` 失敗 → `renderPrice()` の輪になる）
 
 ステークタブは4つ：ETH（`S.stakedEth`・手入力）/ stLINK（`C.bal.stlink`・自動）/ SOL（`S.stakedSol`・手入力）/ TRX（`C.bal.staked.TRX`・自動）
+
+**描くのは今見ている画面だけ**（`render()` → `paint()`）。ほかの画面は `dirty` に入れておき、タブを開いたときに描く。
+以前はタブを押すたび・更新のたびに全画面（グラフ込み）を描き直していて、これがもたつきの元だった。
+**画面を足したら `PAINT` に登録すること。** 登録しないと一度も描かれない。Settings の画面ロックのカード（`renderLock()`）は `PAINT.set` で描いている
 
 Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。保存しない）。
 金額が長いと右の「目標 ○%」と重なるので、`.row .q` は折り返す指定にしてある（`white-space:normal`）。省略記号にすると金額が読めなくなるので戻さないこと。
@@ -312,7 +333,22 @@ Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。
 - 見出しは Cormorant Garamond、数字は Inter、日本語の本文は Noto Sans JP
 - **画面のラベルは英字・控えめ**（Assets / Plan / Stake / Trend / Settings、カード見出しも Allocation・Monthly Plan など）。説明文と入力欄のラベルは日本語のまま
 - スマホ前提。タップ領域は最低 44〜52px
-- **更新は引っ張って更新（pull to refresh）。** いちばん上で下に引くと `#ptr` のピルが出て、64px 超えて離すと `refresh(true)` が走る。ヘッダーの更新ボタンはPCと支援技術のために残してある（`#refresh` の `disabled` を二重起動の防止にも使っている）
+- **更新は引っ張って更新（pull to refresh）。** いちばん上で下に引くと `#ptr` のピルが出て、64px 超えて離すと `refresh(true)` が走る。終わったら「更新しました」／「一部取れませんでした」をひと言出してから戻す。裏で更新が走っていても引ける（`runJobs()` が合流させる）。ヘッダーの更新ボタンはPCと支援技術のために残してある
+
+### 動き
+
+「サクサク動くが、軽すぎない」。押した瞬間はすぐ反応し、離したあとは少し時間をかけて落ち着く。
+
+- 曲線は `--ease`（`cubic-bezier(.2,.8,.2,1)`、終わりにかけて減速）だけ。速さは押した瞬間 0.06秒、戻り・開閉・入りは 0.3〜0.4秒
+- ボタンは押すと少し縮む（`scale(.96)`）。行（Assets / Unit Prices / Stake）は見出しの部分だけ薄くなる。**Assets の行は中に入力欄があるので、`:has()` で入力欄を押したときは沈めない**。`:has()` の規則は、効かない端末でほかの規則を道連れにしないよう別に書いてある
+- 開閉（Assets の内訳・Stake の内訳）は `grid-template-rows: 0fr → 1fr` で高さを動かす。**描き直さずに `.open` と `inert` を付け替えるだけ**にしてある（描き直すと動きが途切れる）。閉じている内訳は `inert` で触れなくしている
+- 画面を切り替えると、カードが少しずつずれて下から上がってくる（`.view.on>*` の `vin`）
+- 下のタブの印は `--ti` で選んだ位置へ滑る
+- 総資産の数字は前の値から転がる（`setTotal()`）。初回・伏せているとき・動きを減らす設定・裏にあるときは転がさない
+- 引っ張って更新は、**引いている間は動きを付けない**（付けると指から遅れてついてきて安っぽく見える）。離したあとだけ戻る動きを付ける
+- チャートは、めくった向きから入ってくる（`in-r` / `in-l`）。期間を変えたらその場で入れ替わる（`in`）
+- `html` に `overscroll-behavior-y:none`（端で白く伸びない）と `touch-action:manipulation`（ダブルタップの拡大をしない）
+- 端末の「動きを減らす」設定では、`prefers-reduced-motion` の規則で全部止まる。**動きを足すときは CSS の animation / transition で書く**こと（JSで動かすものは `setTotal()` のように自分で設定を見る）
 
 ### 振動
 
