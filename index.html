@@ -703,7 +703,8 @@ const TRX_API = 'https://api.trongrid.io/v1/accounts/';
 const LTC_API = 'https://litecoinspace.org/api/address/';
 const KEY = 'triad.v1', CKEY = 'triad.cache.v1';
 const STAKE_KEYS = ['eth', 'link', 'sol', 'trx'];
-const HKEEP = 400;
+/* 記録を残す日数。確定申告（2〜3月）のときに前の年の1月分まで残っているよう、2年分より長く取る */
+const HKEEP = 800;
 
 /* 初期値に実データを入れないこと。アドレスと枚数はこのスマホのlocalStorageにだけ入る */
 const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
@@ -965,7 +966,10 @@ async function fetchKiln(a) {
         C.kiln.is[t] = /Native20/i.test(d.name || '') || (d.implementations || []).some(i => /Native20/i.test(i.name || ''));
       } catch (e) { unk++; }
     }
-    C.kiln.tok = cand.filter(t => C.kiln.is[t]); C.kiln.for = al; C.kiln.at = unk ? 0 : Date.now();
+    /* 一覧が一時的に欠けても見失わないよう、同じアドレスで前に見つけた持分トークンは残す
+       （本当に全部引き出していれば balanceOfUnderlying が 0 を返すので数え過ぎにはならない） */
+    const prev = C.kiln.for === al && Array.isArray(C.kiln.tok) ? C.kiln.tok : [];
+    C.kiln.tok = [...new Set(prev.concat(cand.filter(t => C.kiln.is[t])))]; C.kiln.for = al; C.kiln.at = unk ? 0 : Date.now();
   }
   let sum = 0;
   for (const t of C.kiln.tok) sum += wei(await rpc('eth_call', [{to:t, data:'0x3af9e669' + al.slice(2).padStart(64, '0')}, 'latest']));
@@ -979,8 +983,10 @@ async function fetchEth() {
     rpc('eth_call', [{to:STLINK, data:'0x70a08231' + a.slice(2).toLowerCase().padStart(64, '0')}, 'latest'])
   ]);
   C.bal.eth = wei(e); C.bal.stlink = wei(s); C.t.eth = Date.now();
-  /* ステーク分。取れなくても残高は出す（前回の値のまま） */
-  try { C.bal.staked.ETH = await fetchKiln(a); } catch (err) {}
+  /* ステーク分。取れなくても残高は出す（前回の値のまま）。
+     ただしアドレスを変えたときは、前のアドレスの値を残さない */
+  if (C.kiln && C.kiln.for && C.kiln.for !== a.toLowerCase()) C.bal.staked.ETH = 0;
+  try { C.bal.staked.ETH = await fetchKiln(a); } catch (err) { logErr('ETHステーク', err); }
 }
 async function fetchBtc() {
   const list = S.btcAddr.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
@@ -1167,7 +1173,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-11';
+const BUILD = '2026-12-11b';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -2072,7 +2078,10 @@ async function pinHash(salt, pin) {
 }
 let locked = false;
 function applyLock(on) {
+  const was = locked;
   locked = on;
+  /* 戻ってきたときはロック中なので取り直しを見送っている。開けたら、古ければすぐ取り直す */
+  if (was && !on && S.interval && (!C.t.last || Date.now() - C.t.last > 60e3)) setTimeout(() => refresh(), 0);
   document.documentElement.classList.toggle('locked', on);
   $('lockv').hidden = !on;
   if (on) {
@@ -2198,8 +2207,10 @@ function setTotal(v) {
 }
 /* 「◯分前に更新」は、価格が実際に取れた時刻で出す。
    以前は取得に失敗しても試した時刻で出していたので、更新されたように見えていた */
+/* 取れなかったときに「たった今更新・取れませんでした」と食い違わないよう、出している価格の時刻を言う */
 const updLabel = () => !C.t.prices ? 'まだ取得していません'
-  : agoW(C.t.prices, '更新') + (C.t.pxSrc === 'cb' ? '（Coinbaseから）' : '') + (status['価格'] === 'ng' ? '・いまは取れませんでした' : '');
+  : status['価格'] === 'ng' ? '価格は ' + fmtTime(C.t.prices) + ' 時点・いまは取れませんでした'
+  : agoW(C.t.prices, '更新') + (C.t.pxSrc === 'cb' ? '（Coinbaseから）' : '');
 function renderTop(sn) {
   setTotal(sn.total);
   $('eye').setAttribute('aria-label', S.hide ? '金額を表示する' : '金額を隠す');
@@ -2586,7 +2597,11 @@ const markBackup = () => { S.bkAt = Date.now(); save(); renderTop(window._sn || 
 function applyBackup(text) {
   const j = JSON.parse(text);
   if (j.app !== 'triad' || !j.data) throw new Error('形式が違います');
-  Object.assign(S, structuredClone(DEF), j.data); migrate(); save();
+  Object.assign(S, structuredClone(DEF), j.data);
+  /* 顔や指紋の登録は端末ごと。別の端末のバックアップなら、ここでは「まだ確かめていない」扱いに戻す
+     （戻さないと、ロック画面で無いパスキーを探しに行く） */
+  if (S.lock && S.lock.wa) S.lock.waOk = 0;
+  migrate(); save();
   $('others').innerHTML = '';
   render(); refresh();
 }
