@@ -2616,7 +2616,8 @@ $('doBuy').addEventListener('click', () => {
   $('eta').textContent = '記録しました。間違えたときは、下の Buy Log の「取り消す」で消せます。';
 });
 $('others').addEventListener('change', e => { const i = e.target.dataset.oi; if (i != null && S.others[i]) { S.others[i].q = Math.max(0, num(e.target.value)); save(); render(); } });
-$('stakes').addEventListener('change', e => { const k = e.target.dataset.ov; if (k) { const v = e.target.value.trim(); S.aprOverride[k] = v === '' ? null : num(v); save(); render(); } });
+/* 年率の上書き。数字でないもの（「abc」）は入れていないのと同じにし、0〜100% に収める（マイナスだと「+-0.02」のように崩れていた） */
+$('stakes').addEventListener('change', e => { const k = e.target.dataset.ov; if (k) { const v = e.target.value.trim(); S.aprOverride[k] = !/[0-9０-９]/.test(v) ? null : Math.max(0, Math.min(100, num(v))); save(); render(); } });
 const dl = (name, text, type) => {
   try {
     const blob = new Blob([text], {type:type || 'application/json'});
