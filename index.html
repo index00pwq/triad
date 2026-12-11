@@ -1310,7 +1310,8 @@ function etaMonths(sn) {
     tot += p.A;
     if (MAIN.every(c => Math.abs(v[c.k] / tot * 100 - S.target[c.k]) <= 0.5)) return m;
   }
-  return null;
+  /* 50年で届かなければ 600（画面は「50年以上かかります」）。null は「積立額が足りない」の意味に使っている */
+  return 600;
 }
 function recordBuy(sn) {
   const p = plan(sn, S.monthly), d = dayKey();
