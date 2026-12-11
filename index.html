@@ -2034,7 +2034,7 @@ function renderYearly() {
 }
 function renderDiag() {
   const L = (Array.isArray(C.log) ? C.log : []).slice().reverse();
-  const jobs = Object.keys(JOBS).map(k => `<span class="pill"><i>${esc(k)}</i><b style="color:${status[k] === 'ng' ? 'var(--warn)' : 'var(--ok)'}">${status[k] === 'ng' ? '×' : status[k] === 'skip' ? '—' : '○'}</b></span>`).join('');
+  const jobs = Object.keys(JOBS).map(k => `<span class="pill"><i>${esc(k)}</i><b style="color:${status[k] === 'ng' ? 'var(--warn)' : status[k] === 'skip' ? 'var(--faint)' : 'var(--ok)'}">${status[k] === 'ng' ? '×' : status[k] === 'skip' ? '—' : '○'}</b></span>`).join('');
   $('diag').innerHTML = `<div class="pills" style="margin:0 0 8px">${jobs}</div>` + (L.length
     ? L.slice(0, 8).map(x => `<div class="dgl"><span class="num">${esc(fmtTime(x.t))}</span> <b>${esc(x.w)}</b>${x.n > 1 ? ` ×${x.n}` : ''}<div>${esc(x.m)}</div></div>`).join('')
     : '<p class="empty">いまのところ、取れなかった記録はありません。</p>');
