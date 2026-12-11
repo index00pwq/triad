@@ -2568,8 +2568,9 @@ setInterval(() => {
   if (C.t.prices) $('updated').textContent = updLabel();
   if (S.interval && !locked && C.t.last && Date.now() - C.t.last > S.interval * 60e3) refresh();
 }, 30000);
-$('monthly').addEventListener('input', e => { S.monthly = num(e.target.value); save(); renderPlan(window._sn); });
-$('monthly').addEventListener('blur', () => { S.monthly = Math.floor(num(S.monthly) / 1000) * 1000; save(); renderPlan(window._sn); });
+/* 積立額はマイナスにしない（±ボタンと同じ扱い） */
+$('monthly').addEventListener('input', e => { S.monthly = Math.max(0, num(e.target.value)); save(); renderPlan(window._sn); });
+$('monthly').addEventListener('blur', () => { S.monthly = Math.max(0, Math.floor(num(S.monthly) / 1000) * 1000); save(); renderPlan(window._sn); });
 const bind = (id, fn, refetch) => $(id).addEventListener('change', e => { fn(e.target.value.trim()); save(); refetch ? refresh() : render(); });
 bind('ethAddr', v => S.ethAddr = v, true);
 bind('btcAddr', v => S.btcAddr = v, true);
