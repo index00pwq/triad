@@ -2566,9 +2566,14 @@ $('hSave').addEventListener('click', () => {
   if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
   save(); render();
 });
+/* 続けて押しても二重に記録しない（「手入力にも足す」に印があると枚数まで二重になるため）。3秒は受け付けない */
+let buyAt = 0;
 $('doBuy').addEventListener('click', () => {
-  if (!window._sn || !window._sn.total) { return; }
-  if (!recordBuy(window._sn)) $('eta').textContent = '振り分けが0円なので記録しませんでした。積立額を入れてください。';
+  if (!window._sn || !window._sn.total) { $('eta').textContent = '価格と残高が取れてから記録できます。'; return; }
+  if (Date.now() - buyAt < 3000) return;
+  if (!recordBuy(window._sn)) { $('eta').textContent = '振り分けが0円なので記録しませんでした。積立額を入れてください。'; return; }
+  buyAt = Date.now();
+  $('eta').textContent = '記録しました。間違えたときは、下の Buy Log の「取り消す」で消せます。';
 });
 $('others').addEventListener('change', e => { const i = e.target.dataset.oi; if (i != null) { S.others[i].q = num(e.target.value); save(); render(); } });
 $('stakes').addEventListener('change', e => { const k = e.target.dataset.ov; if (k) { const v = e.target.value.trim(); S.aprOverride[k] = v === '' ? null : num(v); save(); render(); } });
