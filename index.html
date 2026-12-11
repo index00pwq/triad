@@ -377,6 +377,7 @@ html.pxscrub .pxtip{opacity:0}
         <div class="field"><label for="hTotal">総資産（円）</label><input id="hTotal" inputmode="numeric" placeholder="例 3500000"></div>
       </div>
       <div class="step"><button class="btn sm" id="hSave">保存</button></div>
+      <p class="err" id="hErr" aria-live="polite"></p>
       <p class="note">同じ日付があれば上書きします。比率は、その日の記録があればそのまま、なければ今の比率を使います。一覧の金額をタップすると、ここに読み込みます。</p>
     </details>
   </div>
@@ -2571,8 +2572,12 @@ MAIN.forEach(c => { const n = c.k[0].toUpperCase() + c.k.slice(1);
   bind('oc' + n + 'Y', v => S.openCost[c.k].yen = Math.max(0, num(v)));
   bind('oc' + n + 'Q', v => S.openCost[c.k].q = Math.max(0, num(v))); });
 $('hSave').addEventListener('click', () => {
-  const d = $('hDate').value, t = Math.round(num($('hTotal').value));
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !(t > 0)) { $('hDate').focus(); return; }
+  const d = $('hDate').value, t = Math.round(num($('hTotal').value)), er = $('hErr');
+  er.style.color = '';
+  /* 何も言わずに止まると押せていないように見えるので、理由を出す。未来の日は前日比や推移が狂うので入れない */
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { er.textContent = '日付を選んでください。'; $('hDate').focus(); return; }
+  if (d > dayKey()) { er.textContent = '今日より先の日付は入れられません。'; $('hDate').focus(); return; }
+  if (!(t > 0)) { er.textContent = '総資産を円で入れてください（例 3500000）。'; $('hTotal').focus(); return; }
   const old = S.history.find(h => h.d === d);
   const sn = window._sn || snapshot();
   const r = old ? old.r : {btc:+sn.r.btc.toFixed(4), eth:+sn.r.eth.toFixed(4), link:+sn.r.link.toFixed(4), other:+sn.r.other.toFixed(4)};
@@ -2583,6 +2588,7 @@ $('hSave').addEventListener('click', () => {
     .sort((a, b) => dcmp(a.d, b.d));
   if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
   save(); render();
+  er.style.color = 'var(--mute)'; er.textContent = d.replace(/-/g, '/') + ' の記録を保存しました。';
 });
 /* 続けて押しても二重に記録しない（「手入力にも足す」に印があると枚数まで二重になるため）。3秒は受け付けない */
 let buyAt = 0;
