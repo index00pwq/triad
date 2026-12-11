@@ -1184,7 +1184,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-11c';
+const BUILD = '2026-12-11d';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1581,7 +1581,11 @@ function lineChart(svg, series, opt) {
     const all = series.flatMap(s => s.y).concat(opt.extra || []);
     let lo = opt.min != null ? opt.min : Math.min(...all), hi = Math.max(...all);
     if (hi === lo) { hi += 1; lo = Math.max(0, lo - 1); }
-    const X = i => pl + (n < 2 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1));
+    /* 横は普通は点の順番どおりに等間隔。opt.t（時刻）があれば時刻の比で置く（価格グラフ）。
+       等間隔だと、間の空いた点（古いキャッシュの最後 → いまの価格）が1目盛りに詰まって、値が飛んだように見えていた */
+    const T = opt.t && opt.t.length === n && n > 1 && opt.t[n - 1] > opt.t[0] ? opt.t : null;
+    const X = T ? i => pl + (T[i] - T[0]) / (T[n - 1] - T[0]) * (W - pl - pr)
+      : i => pl + (n < 2 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1));
     const Y = v => pt + (1 - (v - lo) / (hi - lo)) * (H - pt - pb);
     let s = '';
     for (let i = 0; i <= 3; i++) {
@@ -1589,7 +1593,12 @@ function lineChart(svg, series, opt) {
       s += `<line x1="${pl}" x2="${W - pr}" y1="${y}" y2="${y}" stroke="var(--line)"/><text x="${pl - 6}" y="${y + 4}" text-anchor="end" font-size="11" fill="var(--mute)" font-family="Inter">${esc(opt.fy(v))}</text>`;
     }
     const step = Math.max(1, Math.ceil(n / (W < 400 ? 4 : 7)));
-    xs.forEach((x, i) => { if ((i % step === 0 && n - 1 - i >= step * .6) || i === n - 1) s += `<text x="${X(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--mute)" font-family="Inter">${esc(x)}</text>`; });
+    const lab = (x, i) => `<text x="${X(i)}" y="${H - 6}" text-anchor="middle" font-size="11" fill="var(--mute)" font-family="Inter">${esc(x)}</text>`;
+    if (T) {
+      /* 時刻で置くときは、目盛りの文字を画面の上の間隔で間引く（点の数で間引くと重なる） */
+      const gap = (W - pl - pr) / (W < 400 ? 4 : 7); let lx = -1e9;
+      xs.forEach((x, i) => { const px = X(i); if (i === n - 1 || (px - lx >= gap && X(n - 1) - px >= gap * .6)) { s += lab(x, i); lx = px; } });
+    } else xs.forEach((x, i) => { if ((i % step === 0 && n - 1 - i >= step * .6) || i === n - 1) s += lab(x, i); });
     (opt.guides || []).forEach(g => s += `<line x1="${pl}" x2="${W - pr}" y1="${Y(g.v)}" y2="${Y(g.v)}" stroke="${g.c}" stroke-dasharray="3 4" opacity=".7"/>`);
     series.forEach(sr => {
       const d = sr.y.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
@@ -1599,7 +1608,9 @@ function lineChart(svg, series, opt) {
     });
     svg.innerHTML = s;
     /* 十字線が同じ座標を使えるように置いていく。描き直すたびに入れ替わる */
-    svg._geo = {X, Y, n, pl, pr, pt, pb, W, H, lo, hi};
+    /* ix(画面のx) は、いちばん近い点の番号。時刻で置いたときも十字線が正しい点を拾えるように */
+    const ix = px => { let b = 0, bd = Infinity; for (let i = 0; i < n; i++) { const d = Math.abs(X(i) - px); if (d < bd) { bd = d; b = i; } } return b; };
+    svg._geo = {X, Y, n, pl, pr, pt, pb, W, H, lo, hi, ix};
   };
   if (svg._ro) svg._ro.disconnect();
   svg._ro = new ResizeObserver(draw); svg._ro.observe(svg); draw();
@@ -1898,7 +1909,7 @@ function renderPrice() {
        金額を伏せているときは、線の位置から読めてしまうので引かない */
     const ys = p.map(x => x.v), hiV = Math.max(...ys), loV = Math.min(...ys);
     guided = !!(mine && mine.avg > 0 && !S.hide && mine.avg >= loV && mine.avg <= hiV);
-    lineChart(svg, [{y:ys, c:'var(--ink)', fill:true}], {x:p.map(x => lab(x.t)), guides:guided ? [{v:mine.avg, c:'var(--mute)'}] : [], fy:v => v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : Math.round(v).toLocaleString('ja-JP')});
+    lineChart(svg, [{y:ys, c:'var(--ink)', fill:true}], {x:p.map(x => lab(x.t)), t:p.map(x => x.t), guides:guided ? [{v:mine.avg, c:'var(--mute)'}] : [], fy:v => v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : Math.round(v).toLocaleString('ja-JP')});
     $('pxHl').innerHTML = `<span>高値 ${esc(upx(hiV))}</span><span>安値 ${esc(upx(loV))}</span>`;
     fig.classList.remove('load');
     if (pxDrawn !== key) { kick([svg], dir || 'in'); pxDrawn = key; }
@@ -2436,9 +2447,8 @@ $('pxBack').addEventListener('click', () => show('home'));
   const at = x => {
     const g = $('psvg')._geo, pts = pxPts;
     if (!g || !pts || !pts.length || g.n !== pts.length) return;
-    const r = box.getBoundingClientRect(), w = Math.max(1, g.W - g.pl - g.pr);
-    let i = Math.round((x - r.left - g.pl) * (g.n - 1) / w);
-    i = Math.max(0, Math.min(g.n - 1, i));
+    const r = box.getBoundingClientRect();
+    const i = Math.max(0, Math.min(g.n - 1, g.ix(x - r.left)));
     const pt = pts[i], cx = g.X(i), cy = g.Y(pt.v);
     cross.querySelector('.v').style.cssText = 'left:' + cx.toFixed(1) + 'px;top:' + g.pt + 'px;height:' + (g.H - g.pt - g.pb) + 'px';
     cross.querySelector('.d').style.cssText = 'left:' + cx.toFixed(1) + 'px;top:' + cy.toFixed(1) + 'px';
