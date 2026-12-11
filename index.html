@@ -1445,6 +1445,8 @@ function detail(k, sn) {
       if (o.stkQ > 0) lines.push({n:o.sym + '（ステーキング中）', q:o.stkQ, u:o.sym, v:o.vStk, d});
       /* 枚数が入っているコインだけ、その場で直せる欄を出す */
       if (o.q > 0) lines.push({n:o.sym + '（手入力の分）', q:o.manQ, u:o.sym, v:o.vMan, d, mk:'o' + S.others.findIndex(x => x.id === o.id)});
+      /* 枚数はあるのに値段が無い＝ id が CoinGecko と違う。黙って ¥0 にせず、確かめどころを出す */
+      if (o.q > 0 && !(o.p > 0) && C.t.prices && C.t.pxSrc !== 'cb') lines.push({sep:o.sym + ' の値段が取れていません。設定の id（' + o.id + '）が CoinGecko と同じか確かめてください'});
     });
     /* その他の中での目標比率を決めていれば、銘柄ごとのズレも出す */
     const ot = S.otherTarget, tsum = Object.keys(ot).reduce((s, k) => s + num(ot[k]), 0);
