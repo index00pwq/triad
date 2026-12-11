@@ -729,7 +729,13 @@ const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ? Object.assign(structuredClone(d), v) : structuredClone(d); } catch(e) { return structuredClone(d); } };
 const S = load(KEY, DEF);
 const C = load(CKEY, {prices:{}, bal:{eth:0, stlink:0, btc:0, other:{}, staked:{}}, apr:{eth:null, link:null, sol:null, trx:null, src:{}}, t:{}});
-const save = () => { clearTimeout(saveT); saveT = 0; try { localStorage.setItem(KEY, JSON.stringify(S)); } catch(e) {} };
+/* 保存に失敗したら（空き容量が足りないなど）黙らずに上に出す。閉じると直近の変更が消えるため */
+let saveFail = 0;
+const save = () => {
+  clearTimeout(saveT); saveT = 0;
+  try { localStorage.setItem(KEY, JSON.stringify(S)); if (saveFail) { saveFail = 0; if (window._sn) renderTop(window._sn); } }
+  catch (e) { if (!saveFail) { saveFail = Date.now(); logErr('保存', e); if (window._sn) renderTop(window._sn); } }
+};
 /* 画面の切り替えのような軽い変更は、まとめて少しあとに書く（書き込みは履歴ごと文字にするので、指の動きのたびにやると重い）。
    閉じる・裏に回るときは必ず書き出す */
 let saveT = 0;
@@ -2238,6 +2244,7 @@ function renderTop(sn) {
     .map(k => `<button class="chip ${status[k]}" data-job="${esc(k)}" title="${status[k] === 'ng' ? 'タップでもう一度取得' : 'タップで取り直す'}">${esc(k)}${status[k] === 'ng' ? ' ↻' : ''}</button>`).join('');
   const n = [];
   if (!S.ethAddr && !S.btcAddr) n.push(['設定でウォレットのアドレスを入れると、BTC・ETH・stLINKの枚数を自動で取ってきます。', 'set', 'アドレスを入れる', 'g-hold']);
+  if (saveFail) n.unshift(['この端末に保存できませんでした（空き容量が足りないかもしれません）。閉じると直近の変更が消えるので、バックアップを取ってください。', 'set', 'バックアップする', 'g-data']);
   if (navigator.onLine === false) n.push(['いまオフラインです。表示しているのは、最後に取れたときの数字です。', null, null]);
   else if (Object.values(status).includes('ng')) n.push(['取れなかった項目は前回の値のままです。上の赤い印をタップすると、それだけ取り直せます。', null, null]);
   if (S.history.length > 3 && Date.now() - S.bkAt > 30 * 864e5) n.push(['しばらくバックアップしていません。スマホを変えたりデータを消したりすると、記録は戻せません。', 'set', 'バックアップする', 'g-data']);
