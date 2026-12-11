@@ -768,7 +768,11 @@ const dcmp = (a, b) => a < b ? -1 : a > b ? 1 : 0;
 const agoW = (t, verb) => { const s = ago(t); return s === 'たった今' ? 'たった今' + verb : s + 'に' + verb; };
 const dayNo = s => Date.parse(s + 'T00:00:00') / 86400e3;
 const man = v => v >= 1e8 ? (v / 1e8).toFixed(2) + '億' : v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : (v / 1e4).toFixed(1) + '万';
-const num = v => { const n = parseFloat(String(v).replace(/[,，\s]/g, '')); return isFinite(n) ? n : 0; };
+/* 全角の数字・小数点・マイナス（「０．５」「－１」）も読めるようにする。読めないと 0 になって、入れていた値が消えてしまう */
+const num = v => {
+  const t = String(v).replace(/[０-９．－]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/−/g, '-');
+  const n = parseFloat(t.replace(/[,，\s]/g, '')); return isFinite(n) ? n : 0;
+};
 const fmtTime = t => { const d = new Date(t); return d.getMonth() + 1 + '/' + d.getDate() + ' ' + String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); };
 const monthKey = (d = new Date()) => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
 const dayKey = (d = new Date()) => monthKey(d) + '-' + String(d.getDate()).padStart(2, '0');
