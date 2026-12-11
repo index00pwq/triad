@@ -76,7 +76,7 @@ btcAddr   ビットコイン（カンマ/空白区切りで複数可）
 solAddr   ソラナ
 trxAddr   トロン
 ltcAddr   ライトコイン
-stakedEth     ステーク中ETH（手入力・Trust Nodes）
+stakedEth     ステーク中ETH（手入力）。**Trust Nodes（Kiln）の持分から自動で取れているとき（C.bal.staked.ETH > 0）は使わない**。使う量は ethStaked() で取る
 stakedSol     ステーク中SOL（手入力）。**自動でステーク分が取れているとき（C.bal.staked.SOL > 0）は使わない**（二重に数えないため）。
               取れないときだけ、その他コインのSOL枚数に加算される。使う量は solStaked() で取る
 manual        {btc, eth, link} 自動で取れない分の手入力
@@ -115,6 +115,7 @@ r      {btc, eth, link, other} 比率
 q      {btc, eth, link} 枚数
 sl     その日の stLINK 残高（自分の実績年率の計算に使う）
 sq     {eth, sol, trx} その日のステーク枚数（Rewards の累計に使う）
+px     {eth, link, sol, trx} その日の価格（円）。報酬を受け取った日の時価で円にするのに使う。これを足す前の記録には無い
 at     記録した時刻
 ```
 
@@ -124,10 +125,12 @@ at     記録した時刻
 
 ```
 prices   CoinGecko の価格
-bal      {eth, stlink, btc, other:{SOL,TRX,AAVE,LTC,UNI,AVAX}, staked:{TRX, SOL}}
+bal      {eth, stlink, btc, other:{SOL,TRX,AAVE,LTC,UNI,AVAX}, staked:{TRX, SOL, ETH}}
+kiln     ETHステークの持分トークン探しの記録 {is:{トークン: Native20か}, tok:[見つけたトークン], for:アドレス, at}
+dpx      日ごとの価格（円）1年分 {'<id>': {at, m:{'YYYY-MM-DD': 円}, src:'cg'|'cb'}}。報酬の円換算用。12時間キャッシュ
 solScan  ソラナのステーク用アカウント探しの記録 {ウォレット: {acc:[見つけたアカウント], top, bot:読んだ範囲の新旧の署名, done}}
 apr      {eth, link, sol, trx, src}
-chart    価格グラフ {'<id>/<days>': {at, p:[{t, v}, …]}}。1時間キャッシュ
+chart    価格グラフ {'<id>/<days>': {at, p:[{t, v}, …], src:'cg'|'cb'}}。寿命は chartTtl()、Coinbase から取ったものは10分
 t        各取得の最終時刻。t.last は「試した」時刻、t.prices は「価格が取れた」時刻。
          t.pxSrc は価格の出どころ（'cg' CoinGecko / 'cb' Coinbase）。画面の「◯分前に更新」は t.prices で出す
 ```
@@ -142,6 +145,8 @@ t        各取得の最終時刻。t.last は「試した」時刻、t.prices �
 |---|---|
 | 価格（全銘柄・JPY/USD＋24h変化率） | `api.coingecko.com/api/v3/simple/price`（`include_24hr_change=true` 付き。`jpy_24h_change` が返る。20秒ごとに変わる `_` を付ける） |
 | 価格の予備（CoinGecko が取れないとき） | `api.coinbase.com/v2/exchange-rates?currency=JPY`（`1 / rates[記号]` が円の価格。BTC・ETH・LINK・SOL・AAVE・LTC・UNI・AVAX と USD。**TRX・NAORIS は無い**。24h変化率も無い） |
+| チャート・日ごとの価格の予備 | `api.exchange.coinbase.com/products/{記号}-USD/candles`（ドル建てだけ。今の為替で円に直す＝目安。1回300本まで。**TRX・NAORIS は無い**） |
+| ETHステークの持分トークン探し | `eth.blockscout.com/api/v2/addresses/{addr}/tokens?type=ERC-20` と `/addresses/{トークン}`（中身が Native20 か） |
 | ETH・stLINK・AAVE・UNI 残高 | Ethereum JSON-RPC（`ethereum-rpc.publicnode.com` → `eth.llamarpc.com` → `rpc.ankr.com/eth`） |
 | AVAX 残高 | `api.avax.network/ext/bc/C/rpc`（`eth_getBalance`） |
 | SOL 残高・ステーク分 | `solana-rpc.publicnode.com`（`getMultipleAccounts`・`getSignaturesForAddress`・`getTransaction`） |
@@ -158,7 +163,7 @@ t        各取得の最終時刻。t.last は「試した」時刻、t.prices �
 - **Solana の公式公開RPC `api.mainnet-beta.solana.com` はブラウザから 403 を返す。** `solana-rpc.publicnode.com` を使うこと
 - `rpc.ankr.com/avalanche` と `rpc.ankr.com/solana` はAPIキーが要る。`rpc.ankr.com/eth` だけはキー不要
 - `apilist.tronscanapi.com` は CORS が通らない。TronGrid を使うこと
-- **Solana のステーク分は `getBalance` に含まれない。** 別のステークアカウントにあるため。列挙には `getProgramAccounts` が要るが、キー不要のRPC（publicnode / mainnet-beta / onfinality / drpc）は全部これを塞いでいる。なのでステークアカウントのアドレスを `solAddr` にカンマ区切りで足すか、手入力欄に入れてもらう
+- **Solana のステーク分は `getBalance` に含まれない。** 別のステークアカウントにあるため。列挙には `getProgramAccounts` が要るが、キー不要のRPC（publicnode / mainnet-beta / onfinality / drpc）は全部これを塞いでいる。なので取引履歴から探している（下の `fetchSol()` の項目）
 - **CoinGecko の無料APIは、同じ回線から続けて呼ぶと 429 を返す。しかもその応答には CORS の許可が付いていない**ので、ブラウザからは 429 と分からず `TypeError`（ただの通信エラー）に見える。`cg()` はオンラインなのに通信エラーなら 429 とみなして `cgHold` で1分休ませ、その間の価格は `fetchPricesCb()`（Coinbase）で取る。「更新しても価格が変わらないことが度々ある」の主な原因はこれだった
 - **CoinGecko の `simple/price` は `Cache-Control: max-age=30` と `s-maxage=60`（CDN）を返す。** ブラウザのキャッシュは `getJSON()` の `cache:'no-store'` で切り、CDN の60秒は URL に20秒ごとに変わる `_` を付けてかわしている。毎回変わる値にすると回数制限に当たりやすいので20秒単位にとどめる
 - **CoinGecko の id は推測しない。** NAORIS は `naoris-protocol` ではなく `naoris`。間違っていても `simple/price` はエラーを返さず、そのキーを黙って省くだけなので価格0になって気づきにくい。id を変えるときは `migrate()` の `ALIAS` に旧idを登録して、保存済みの枚数を失わないこと
@@ -170,6 +175,9 @@ t        各取得の最終時刻。t.last は「試した」時刻、t.prices �
   3. `getMultipleAccounts`（jsonParsed）で、持ち主が Stake プログラムで、権限者がそのウォレットのものだけ数える。閉じたものは一覧から外す
 - **publicnode の制限：`getTransaction` はバッチで1件まで（なので1件ずつ5本並べる）、`getMultipleAccounts` は1回10件まで。** 超えると 400/403 になる
 - TRXは `frozenV2` で自動で取れるので手入力欄はない
+- **ETHのステーク分（Trust Nodes）は Kiln の仕組み（`fetchKiln()`）。** ステークすると、人に送れない「持分」トークン（Kiln の Native20 という契約）がウォレットに入り、`balanceOfUnderlying(自分)`（`0x3af9e669`）が今の ETH 換算の枚数を返す。Trust Nodes 用の契約アドレスは公開情報で見つからなかったので、Blockscout でウォレットの持っているトークンを一覧し、記号に大文字の `ETH` か名前に単語の ETH / Ether を含むもの（**`/eth/i` だと Tether を拾う**）について、中身が Native20 かを Blockscout に聞いて見分ける。聞けなかったものは次の更新で聞き直す
+  - Trust Nodes が本当に Native20 なのかは、実際のウォレットで確かめていない（Coinbase Wallet 用の Native20 で動作確認した）。見つからなければ今までどおり手入力欄を使う
+- **チャートは CoinGecko → だめなら Coinbase のローソク足**（`cbCandles()`）。休み中（`cgHold`）なら最初から Coinbase。ドル建てなので今の為替（`usdJpy()`）で円に直していて、過去の為替の動きは入らない。画面の注記にもそう出す
 
 ---
 
@@ -223,7 +231,13 @@ yearly()       年ごとの {start, end, inv, diff, gain, days}
 rewardsOf(get) ステークで増えた枚数の累計。1日あたり0.3%以内の増加だけ足す
 vsTarget()     ずっと目標比率だった場合との差。期間中の積立を実績から引いて比べる
 stackChart()   4分類を積み上げた面グラフ
-fetchChart(id, days)  CoinGecko の market_chart。約90点に間引いて1時間キャッシュ
+fetchChart(id, days)  CoinGecko の market_chart → だめなら Coinbase（cbCandles）。約90点に間引いてキャッシュ
+fetchKiln(a)   ETHステーク分（Kiln の持分トークン）を探して合計する
+ethStaked() / solStaked()  ステーク中の枚数。自動で取れていればそれ、無ければ手入力
+fetchDailyPx(id) / needDpx(ids)  日ごとの価格1年分（報酬の円換算用）。足りないときだけ裏で取りにいく
+pxOn(it, d)    その日の価格。記録の px → 日ごとの価格（前後3日まで）
+renderRewards() Rewards。枚数・円換算・年ごとの合計・申告用CSV（rwRows）
+saveFile(name, text, type)  指で操作する端末は共有シート（「"ファイル"に保存」→ iCloud Drive）、ほかはダウンロード
 addrBad(k, v)  アドレスの形チェック（チェックサムまでは見ない）
 dl() / applyBackup() / markBackup()  バックアップのファイル保存・読み込み
 applyLock(on) / pinHash() / tryPin() / tryBio()  画面ロック
@@ -238,7 +252,7 @@ buzz(n) / tick()  振動（下記）
 
 - Assets：Allocation（輪と内訳）/ Unit Prices（1枚あたりの値段。行をタップするとチャート画面へ。**この並びがそのままチャート画面の横スワイプの順番になる**）
 - Plan：Monthly Plan（振り分け）/ Buy Log（積立の記録）/ Cost & P/L（元本・評価額・平均取得単価）
-- Stake：Staking（1年で増える見込みの合計と、1銘柄1行。タップで何年後の枚数・グラフ・年率の出どころ・年率の上書きが開く）/ Rewards（ステークで増えた枚数。1銘柄1行）
+- Stake：Staking（1年で増える見込みの合計と、1銘柄1行。タップで何年後の枚数・グラフ・年率の出どころ・年率の上書きが開く）/ Rewards（ステークで増えた枚数と、増えた日の時価での円換算。年ごとの合計と申告用CSV）
 - Trend：Trend（推移・Share / Value / Stack、30D / 90D / All / 月末）/ vs Target / Yearly
 - Settings：4つのカテゴリ（`<details class="grp">`）に畳んである。**既定は全部閉じている**
   - `#g-hold` **Holdings** — Wallets / Manual Entry / Other Coins
@@ -265,10 +279,10 @@ buzz(n) / tick()  振動（下記）
 - **平均取得単価は破線でチャートにも引く**（`lineChart()` の `guides`）。グラフの範囲に入っているときだけ。**`S.hide` のときは引かない**（線の位置と目盛りから金額が読めてしまうため）。引いたときは My Position の「平均取得単価」の前に小さな破線の印を出す
 - **右端には今の価格を足して描く**（`pxPts`）。キャッシュが1時間前のものでも、チャートの最後と上の大きな数字がずれない。十字線も `pxPts` を使う
 - スワイプで次々めくっているときは、止まってから（0.26秒）取りにいく（`pxTimer`）。途中のコインまで取ると回数制限に当たる。取りにいっている間は `.pxfig.load` で薄い下地を流す
-- CoinGecko が休み中（`cgHold`）は取りにいかず、明けたら自動で取りにいく
+- CoinGecko が休み中（`cgHold`）は Coinbase から取る。Coinbase に無いコイン（TRX・NAORIS）だけは待って、明けたら自動で取りにいく
 - **キャッシュが古くなっていたら、出したまま裏で取り直す**（`chartTtl()`）。取れなかった組み合わせは `pxFail` に時刻を控えて60秒は再試行しない。**これを外すと、取得に失敗したときに取りにいき続ける**（`renderPrice()` → `fetchChart()` 失敗 → `renderPrice()` の輪になる）
 
-ステークタブは4つ：ETH（`S.stakedEth`・手入力）/ stLINK（`C.bal.stlink`・自動）/ SOL（`solStaked()`・自動、取れなければ手入力）/ TRX（`C.bal.staked.TRX`・自動）
+ステークタブは4つ：ETH（`ethStaked()`・自動、取れなければ手入力）/ stLINK（`C.bal.stlink`・自動）/ SOL（`solStaked()`・自動、取れなければ手入力）/ TRX（`C.bal.staked.TRX`・自動）
 
 **描くのは今見ている画面だけ**（`render()` → `paint()`）。ほかの画面は `dirty` に入れておき、手が空いたら `prepaint()` が裏で1つずつ描く（タブを押した瞬間に描かずに済むように）。
 **見ていない画面は `display:none` ではなく `content-visibility:hidden` で隠している**（対応していない端末だけ `display:none`）。中身の配置を覚えたままにできるので、タブの切り替えで配置を計算し直さない（測ると 30ms → 4ms）。`prepaint()` は描いたあと中の要素の位置を1回読んで、配置を先に済ませておく。
@@ -307,7 +321,8 @@ Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。
 - **積立の記録（`S.buys`）** — Plan の「買った」ボタンで、いまの振り分けをそのまま記録する。チェックを入れておくと `S.manual` にも枚数を足す（取引所で買った場合）
 - **元本（`costOf`）** — `S.openCost`（記録を付ける前から持っていた分）＋ `S.buys`。**openCost を入れてもらわないと損益が過大に出る**ので、記録枚数と実際の保有が1%以上ずれていたら警告を出している
 - **`vsTarget()` の前提** — BTC・ETH・LINK の価格は `total × r[k] ÷ q[k]` で記録から逆算している。その他は値動きなしとみなす。実績には期間中の積立が入っているので、それを引いてから比べる。**あくまで試算なので、画面にも前提を書いてある。消さないこと**
-- **`rewardsOf()`** — `ownApr()` と同じ 0〜+0.3%/日 の考え方。ETHのステーク枚数は手入力なので（SOLも自動で取れないときは手入力）、ユーザーが更新したときしか増えない（画面にもそう書いてある）
+- **`rewardsOf()`** — `ownApr()` と同じ 0〜+0.3%/日 の考え方。増えた日ごとの枚数（`ev`）も返す。手入力のステーク枚数は、ユーザーが更新したときしか増えない
+- **報酬の円換算** — 日本の税金では、ステーキング報酬は受け取った時点の時価で雑所得になる。なので「増えた日の価格 × 増えた枚数」を足す。価格は記録の `px` → 無ければ `C.dpx`（CoinGecko、だめなら Coinbase）。**過去の価格は1年分しか取れない**ので、`px` を残し始める前で1年より古い日は円にできない（画面にそう出す）。1日1回の記録からの目安なので、申告の前に照らし合わせるよう画面に書いてある。**消さないこと**
 - **記録の手動追加・修正** — 同じ日付は上書き。既存の日を直すときは比率をそのままに、枚数だけ金額の比で伸縮させる。新規なら今の比率を使う
 
 ### 入力
@@ -322,10 +337,11 @@ Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。
 
 - **オフライン（`sw.js`）** — ネット優先・失敗したらキャッシュ。「開き直せば最新になる」性質を保つため、キャッシュ優先にはしない。**外部API とフォントは素通し**（オリジンが違うものには触らない）。ページは `?xxx` を外して1つだけ入れる
 - **`navigator.storage.persist()`** — 起動時に1回だけ頼む。iOSの7日ルールはホーム画面アプリなら対象外だが、容量が逼迫したときの削除は別なので、これが効いていると安心
-- **バックアップ** — ファイル保存・読み込み・CSV書き出し。CSV は Excel 向けに `﻿`（BOM）を先頭に付ける。30日バックアップしていないと Assets に催促が出る
+- **バックアップ** — ファイル保存・読み込み・CSV書き出し。iPhoneでは `saveFile()` が共有シートを出す（`a.download` だとホーム画面アプリでは中身が開くだけで保存しにくいため）。共有シートを閉じたら（`AbortError`）バックアップしたことにしない。CSV は Excel 向けに `﻿`（BOM）を先頭に付ける。30日バックアップしていないと Assets に催促が出る
 - **画面ロック（`S.lock`）** — 暗証番号は `SHA-256(salt + ':' + pin)` だけ保存する。Face ID / Touch ID は WebAuthn のプラットフォーム認証器で、**署名の検証はしていない**（サーバがないため）。あくまで端末の持ち主確認で、暗号の鍵ではない。**暗証番号は常に使えるままにしておくこと**（生体が使えない端末で開けなくなる）
   - `.lockv` は `display:grid` なので、`[hidden]` を効かせるために `.lockv[hidden]{display:none}` が要る。消すとロック解除後も画面が残る
   - 5分以上アプリを離れて戻ると、もう一度聞く
+  - 顔や指紋を登録していれば、ロック画面が出たらすぐ Face ID を立ち上げる（`tryBio(true)`）。端末がボタンを押してからでないと断る場合は、黙ってボタンを残す（エラー文は出さない）
 
 ### できないこと（調べた上で見送ったもの）
 

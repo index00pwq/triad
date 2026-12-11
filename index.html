@@ -60,7 +60,7 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
     <input id="lockPin" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="暗証番号">
     <div class="step" style="justify-content:center">
       <button class="btn" id="lockGo">開く</button>
-      <button class="btn" id="lockBio" hidden>Face ID / Touch ID</button>
+      <button class="btn" id="lockBio" hidden>Face ID / Touch ID で開く</button>
     </div>
   </div>
 </div>
@@ -342,7 +342,7 @@ html.pxscrub .pxtip{opacity:0}
   <div class="card">
     <h2>Rewards</h2>
     <div class="rwrows" id="rewards"></div>
-    <p class="note">記録が残っている範囲で、ステーキングで増えたとみられる枚数です。1日あたり0.3%を超える動きは入出金とみなして除いています。ETH・SOLは手入力の枚数なので、ステーキング画面を見て更新したときだけ増えます。</p>
+    <p class="note">記録が残っている範囲で、ステーキングで増えたとみられる枚数と、増えた日の時価で円にした額です。1日あたり0.3%を超える動きは入出金とみなして除いています。日本の税金では、ステーキング報酬は受け取った時点の時価で雑所得になります。ここの円換算は1日1回の記録から出した目安なので、申告の前にウォレットの記録と照らし合わせてください。</p>
   </div>
 </section>
 
@@ -435,8 +435,8 @@ textarea{min-height:96px;font-size:13px}
       <section class="sub">
 
       <h3>Manual Entry</h3>
-      <p class="lead">自動で取れない分を足します。ステーキング中のETHは、Trust Walletのステーキング画面に出ている枚数を入れてください。SOLとTRXのステーク分は、ウォレットのアドレスから自動で取れるので入力は不要です。</p>
-      <div class="field"><label for="stakedEth">ステーキング中のETH（Trust Nodes）</label><input id="stakedEth" inputmode="decimal"></div>
+      <p class="lead">自動で取れない分を足します。ステーキング中のETH・SOL・TRXは、ウォレットのアドレスから自動で取れるので、ふつうは入力不要です。自動で取れないときだけ、Trust Walletのステーキング画面に出ている枚数を入れてください。</p>
+      <div class="field"><label for="stakedEth">ステーキング中のETH（自動で取れないときだけ）</label><input id="stakedEth" inputmode="decimal"><div class="addr" id="an-stakedEth"></div></div>
       <div class="field"><label for="stakedSol">ステーキング中のSOL（自動で取れないときだけ）</label><input id="stakedSol" inputmode="decimal"><div class="addr" id="an-stakedSol"></div></div>
       <div class="grid2">
         <div class="field"><label for="mBtc">BTC（取引所など）</label><input id="mBtc" inputmode="decimal"></div>
@@ -532,7 +532,7 @@ textarea{min-height:96px;font-size:13px}
       <section class="sub">
 
       <h3>Backup</h3>
-      <p class="lead">機種変更やデータ削除に備えて、設定と記録を書き出せます。ファイルは iPhone の「ファイル」アプリや iCloud Drive に置いておくと安心です。中にはウォレットのアドレスが入っているので、人に渡さないでください。</p>
+      <p class="lead">機種変更やデータ削除に備えて、設定と記録を書き出せます。iPhoneでは「ファイルに保存」を押すと共有シートが出るので、「"ファイル"に保存」→ iCloud Drive を選んでください。ホーム画面のアイコンを消すとアプリの中のデータも消えるので、ここに置いておくと安心です。中にはウォレットのアドレスが入っているので、人に渡さないでください。</p>
       <div class="step">
         <button class="btn" id="expBtn">ファイルに保存</button>
         <button class="btn" id="fileBtn">ファイルから読む</button>
@@ -634,6 +634,12 @@ html.pxv .tabs nav::before{opacity:.35}
 html[data-nav=push] .view.on{animation:vpush .34s var(--ease) backwards}
 html[data-nav=pop] .view.on{animation:vpop .3s var(--ease) backwards}
 ::view-transition-old(root),::view-transition-new(root){animation-duration:.32s;animation-timing-function:var(--ease)}
+.rwy{font:400 12px Inter,"Noto Sans JP",sans-serif;color:var(--mute);margin-top:2px}
+.rwyr{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.rwyh{font-size:12px;color:var(--mute);margin-bottom:6px}
+.rwyl{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding-top:6px}
+.rwyl b{font:500 17px Inter,sans-serif;color:var(--ok)}
+.rwyb{font-size:12px;color:var(--mute);padding-bottom:6px;white-space:normal}
 @keyframes vin{from{opacity:0;transform:translate3d(0,8px,0)}}
 @keyframes vpush{from{opacity:0;transform:translate3d(40px,0,0)}}
 @keyframes vpop{from{opacity:.3;transform:translate3d(-28px,0,0)}}
@@ -921,14 +927,49 @@ function addrBad(k, v) {
   return bad.length ? '「' + mask(bad[0]) + '」は形がちがうようです。' + r.hint + '。打ちまちがいか、別のチェーンのアドレスかもしれません。' : '';
 }
 const mask = a => { a = String(a || ''); return a.length > 14 ? a.slice(0, 6) + '…' + a.slice(-4) : a; };
+/* Trust Nodes（Trust Wallet の ETH ステーキング）は Kiln の仕組み。ステークすると「持分」のトークン（Kiln の Native20 という形、
+   人には送れない）がウォレットに入り、balanceOfUnderlying(自分) が今の ETH 換算の枚数を返す。
+   Trust Nodes 用の契約アドレスは公開されていないので、ウォレットが持っているトークンを Blockscout（キー不要・CORS可）で一覧し、
+   名前に ETH を含むものについて、中身が Native20 かを Blockscout に聞いて見分ける。見分けた結果は C.kiln に6時間覚える */
+const BS = 'https://eth.blockscout.com/api/v2/addresses/';
+async function fetchKiln(a) {
+  const al = a.toLowerCase();
+  if (!C.kiln || typeof C.kiln !== 'object') C.kiln = {};
+  if (!C.kiln.is) C.kiln.is = {};
+  if (!Array.isArray(C.kiln.tok) || C.kiln.for !== al || Date.now() - (C.kiln.at || 0) > 6 * 3600e3) {
+    const j = await getJSON(BS + a + '/tokens?type=ERC-20', {}, 15000);
+    const items = Array.isArray(j && j.items) ? j.items : [];
+    const stk = t => /stak/i.test(t.name || '') ? 1 : 0;
+    const cand = items.map(it => it.token || {})
+      /* 記号に大文字の ETH、または名前に単語の ETH / Ether を含むもの（「Tether」を拾わないように） */
+      .filter(t => (/ETH/.test(t.symbol || '') || /\b(ETH|Ether)\b/i.test(t.name || '')) && t.reputation !== 'scam')
+      .sort((x, y) => stk(y) - stk(x))
+      .map(t => String(t.address_hash || t.address || '').toLowerCase())
+      .filter(t => /^0x[0-9a-f]{40}$/.test(t)).slice(0, 12);
+    let unk = 0;
+    for (const t of cand) if (C.kiln.is[t] == null) {
+      /* 1つ聞けなくても他は続ける（分からないものは次の更新で聞き直す） */
+      try {
+        const d = await getJSON(BS + t, {}, 15000);
+        C.kiln.is[t] = /Native20/i.test(d.name || '') || (d.implementations || []).some(i => /Native20/i.test(i.name || ''));
+      } catch (e) { unk++; }
+    }
+    C.kiln.tok = cand.filter(t => C.kiln.is[t]); C.kiln.for = al; C.kiln.at = unk ? 0 : Date.now();
+  }
+  let sum = 0;
+  for (const t of C.kiln.tok) sum += wei(await rpc('eth_call', [{to:t, data:'0x3af9e669' + al.slice(2).padStart(64, '0')}, 'latest']));
+  return sum;
+}
 async function fetchEth() {
   const a = S.ethAddr.trim();
-  if (!/^0x[0-9a-fA-F]{40}$/.test(a)) { C.bal.eth = 0; C.bal.stlink = 0; return 'skip'; }
+  if (!/^0x[0-9a-fA-F]{40}$/.test(a)) { C.bal.eth = 0; C.bal.stlink = 0; if (C.bal.staked) C.bal.staked.ETH = 0; return 'skip'; }
   const [e, s] = await Promise.all([
     rpc('eth_getBalance', [a, 'latest']),
     rpc('eth_call', [{to:STLINK, data:'0x70a08231' + a.slice(2).toLowerCase().padStart(64, '0')}, 'latest'])
   ]);
   C.bal.eth = wei(e); C.bal.stlink = wei(s); C.t.eth = Date.now();
+  /* ステーク分。取れなくても残高は出す（前回の値のまま） */
+  try { C.bal.staked.ETH = await fetchKiln(a); } catch (err) {}
 }
 async function fetchBtc() {
   const list = S.btcAddr.split(/[,，\s]+/).map(s => s.trim()).filter(Boolean);
@@ -1165,7 +1206,7 @@ function snapshot() {
   const P = C.prices, px = id => (P[id] && P[id].jpy) || 0;
   const q = {
     btc: C.bal.btc + num(S.manual.btc),
-    eth: C.bal.eth + num(S.stakedEth) + num(S.manual.eth),
+    eth: C.bal.eth + ethStaked() + num(S.manual.eth),
     link: C.bal.stlink + num(S.manual.link)
   };
   const v = {btc:q.btc * px('bitcoin'), eth:q.eth * px('ethereum'), link:q.link * px('chainlink'), other:0};
@@ -1257,7 +1298,9 @@ function recordToday(sn) {
   const rec = {d, total:Math.round(sn.total),
     r:{btc:+sn.r.btc.toFixed(4), eth:+sn.r.eth.toFixed(4), link:+sn.r.link.toFixed(4), other:+sn.r.other.toFixed(4)},
     q:{btc:sn.q.btc, eth:sn.q.eth, link:sn.q.link}, sl:C.bal.stlink || 0,
-    sq:{eth:num(S.stakedEth), sol:solStaked(), trx:(C.bal.staked && C.bal.staked.TRX) || 0},
+    sq:{eth:ethStaked(), sol:solStaked(), trx:(C.bal.staked && C.bal.staked.TRX) || 0},
+    /* その日の価格。ステーキング報酬を受け取った日の時価で円にするのに使う */
+    px:{eth:sn.px.eth, link:sn.px.link, sol:sn.px.sol, trx:sn.px.trx},
     at:Date.now()};
   S.history = S.history.filter(h => h.d !== d).concat(rec).sort((a, b) => a.d < b.d ? -1 : 1);
   if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
@@ -1356,7 +1399,7 @@ function detail(k, sn) {
   } else {
     const src = {
       btc:  [['ウォレット', C.bal.btc], ['手入力の分', num(S.manual.btc), 'btc']],
-      eth:  [['ウォレット', C.bal.eth], ['ステーキング中', num(S.stakedEth)], ['手入力の分', num(S.manual.eth), 'eth']],
+      eth:  [['ウォレット', C.bal.eth], ['ステーキング中', ethStaked()], ['手入力の分', num(S.manual.eth), 'eth']],
       link: [['stLINK（ウォレット）', C.bal.stlink], ['手入力の分', num(S.manual.link), 'link']]
     }[k];
     lines = src.map(([n, q, mk]) => ({n, q, u:LBL[k], v:q * sn.px[k], d:k === 'link' ? 2 : 6, mk}));
@@ -1533,12 +1576,13 @@ function rewardsOf(get) {
   const H = S.history.filter(h => get(h) > 0).sort((a, b) => dcmp(a.d, b.d));
   if (H.length < 2) return null;
   let sum = 0;
+  const ev = [];   /* 増えた日ごとの枚数。円換算と申告用CSVに使う */
   for (let i = 1; i < H.length; i++) {
     const a = get(H[i - 1]), b = get(H[i]), dd = dayNo(H[i].d) - dayNo(H[i - 1].d);
     if (!(dd > 0)) continue;
-    if (b >= a && b <= a * Math.pow(1.003, dd)) sum += b - a;
+    if (b >= a && b <= a * Math.pow(1.003, dd)) { sum += b - a; if (b > a) ev.push({d:H[i].d, q:b - a}); }
   }
-  return {sum, from:H[0].d, to:H[H.length - 1].d, days:Math.round(dayNo(H[H.length - 1].d) - dayNo(H[0].d))};
+  return {sum, ev, from:H[0].d, to:H[H.length - 1].d, days:Math.round(dayNo(H[H.length - 1].d) - dayNo(H[0].d))};
 }
 /* 記録の最初の日からずっと目標比率を保っていたら、いまいくらか。
    BTC・ETH・LINK は記録の枚数から1日ごとの価格を逆算して使い、その他は横ばいとみなす。
@@ -1564,6 +1608,9 @@ const openStk = new Set();   /* Stake の行の開閉。保存しない */
 let stkItems = [];
 /* ステーク中のSOL。アドレスから自動で取れていればそれを使い、手入力は使わない（二重に数えないため） */
 const solAuto = () => (C.bal.staked && C.bal.staked.SOL) || 0;
+/* ETH も同じ。Trust Nodes（Kiln）の持分から取れていれば手入力は使わない */
+const ethAuto = () => (C.bal.staked && C.bal.staked.ETH) || 0;
+const ethStaked = () => ethAuto() > 0 ? ethAuto() : num(S.stakedEth);
 const solStaked = () => solAuto() > 0 ? solAuto() : num(S.stakedSol);
 const stkApr = it => {
   const ov = S.aprOverride[it.k], own = it.k === 'link' ? ownApr() : null;
@@ -1571,7 +1618,7 @@ const stkApr = it => {
 };
 function renderStake(sn) {
   const items = [
-    {k:'eth', sym:'ETH', unit:'ETH', earn:'ETH', amt:num(S.stakedEth), px:sn.px.eth, dq:5, dk:3, dy:4, note:'Trust Nodesでステーキング中'},
+    {k:'eth', sym:'ETH', unit:'ETH', earn:'ETH', amt:ethStaked(), px:sn.px.eth, dq:5, dk:3, dy:4, note:ethAuto() > 0 ? 'Trust Nodes（Kiln）の持分から自動' : 'Trust Nodesでステーキング中（手入力）'},
     {k:'link', sym:'stLINK', unit:'stLINK', earn:'LINK', amt:C.bal.stlink, px:sn.px.link, dq:2, dk:1, dy:1, note:'stake.linkで受け取ったstLINK'},
     {k:'sol', sym:'SOL', unit:'SOL', earn:'SOL', amt:solStaked(), px:sn.px.sol, dq:4, dk:2, dy:2, note:solAuto() > 0 ? 'ステーク用アカウントの残高（自動）' : 'Trust Walletでステーキング中（手入力）'},
     {k:'trx', sym:'TRX', unit:'TRX', earn:'TRX', amt:(C.bal.staked && C.bal.staked.TRX) || 0, px:sn.px.trx, dq:2, dk:0, dy:0, note:'Trust Walletでステーキング中（凍結分・自動）'}
@@ -1650,17 +1697,52 @@ function priceCoins() {
 /* キャッシュの寿命。「日」は5分、「週」は15分、それより長い期間は1時間。
    どの期間も右端には今の価格を足して描くので、長い期間でも右端は古くならない */
 const chartTtl = days => days <= 1 ? 5 * 60e3 : days <= 7 ? 15 * 60e3 : 3600e3;
+/* 予備（Coinbase）から取ったものは10分で古いとみなし、CoinGecko に戻れるようにする */
+const ttlOf = (hit, days) => hit && hit.src === 'cb' ? Math.min(chartTtl(days), 10 * 60e3) : chartTtl(days);
+/* ドル→円。価格が取れていれば BTC の usd/jpy 比、無ければ Coinbase の為替表 */
+async function usdJpy() {
+  const b = C.prices && C.prices.bitcoin;
+  if (b && b.jpy > 0 && b.usd > 0) return b.jpy / b.usd;
+  const j = await getJSON('https://api.coinbase.com/v2/exchange-rates?currency=USD');
+  const r = num(j && j.data && j.data.rates && j.data.rates.JPY);
+  if (!(r > 0)) throw new Error('fx');
+  return r;
+}
+/* Coinbase の値動き（ローソク足の終値）。キー不要・CORS可。ドル建てしか無いので、今の為替で円に直す
+   （過去の為替の動きは入らない＝目安）。1回300本までなので、長い期間は分けて取る。[[時刻ms, 円], …] の古い順 */
+const cbGran = days => days <= 1 ? 900 : days <= 7 ? 3600 : days <= 30 ? 21600 : 86400;
+async function cbCandles(id, days, gran) {
+  const fx = await usdJpy(), end = Date.now(), start = end - days * 86400e3, span = 300 * gran * 1e3, got = new Map();
+  for (let a = start; a < end; a += span) {
+    const b = Math.min(end, a + span);
+    const j = await getJSON('https://api.exchange.coinbase.com/products/' + CB[id] + '-USD/candles?granularity=' + gran +
+      '&start=' + new Date(a).toISOString() + '&end=' + new Date(b).toISOString());
+    if (!Array.isArray(j)) throw new Error('cb');
+    j.forEach(c => { if (Array.isArray(c) && c[4] > 0) got.set(c[0] * 1000, c[4] * fx); });
+  }
+  const raw = [...got.entries()].sort((x, y) => x[0] - y[0]);
+  if (!raw.length) throw new Error('no data');
+  return raw;
+}
 async function fetchChart(id, days, force) {
   if (!C.chart) C.chart = {};
   const key = id + '/' + days, hit = C.chart[key];
-  if (!force && hit && Date.now() - hit.at < chartTtl(days)) return hit;
-  const j = await cg('https://api.coingecko.com/api/v3/coins/' + encodeURIComponent(id) + '/market_chart?vs_currency=jpy&days=' + days);
-  const raw = (j && j.prices) || [];
-  if (!raw.length) throw new Error('no data');
+  if (!force && hit && Date.now() - hit.at < ttlOf(hit, days)) return hit;
+  /* CoinGecko → だめなら（休み中なら最初から）Coinbase。Coinbase に無いコイン（TRX・NAORISなど）は CoinGecko だけ */
+  let raw, src = 'cg';
+  try {
+    if (Date.now() < cgHold && CB[id]) throw new Error('hold');
+    const j = await cg('https://api.coingecko.com/api/v3/coins/' + encodeURIComponent(id) + '/market_chart?vs_currency=jpy&days=' + days);
+    raw = (j && j.prices) || [];
+    if (!raw.length) throw new Error('no data');
+  } catch (e) {
+    if (!CB[id]) throw e;
+    raw = await cbCandles(id, days, cbGran(days)); src = 'cb';
+  }
   /* 点が多すぎると重いので、だいたい90点に間引く */
   const step = Math.max(1, Math.floor(raw.length / 90));
   const p = raw.filter((_, i) => i % step === 0 || i === raw.length - 1).map(a => ({t:a[0], v:a[1]}));
-  C.chart[key] = {at:Date.now(), p}; saveC();
+  C.chart[key] = {at:Date.now(), p, src}; saveC();
   return C.chart[key];
 }
 let pBusy = '';
@@ -1735,7 +1817,8 @@ function renderPrice() {
   if (onb) strip.scrollLeft = Math.max(0, onb.offsetLeft - (strip.clientWidth - onb.offsetWidth) / 2);
   const mine = pxPos(window._sn || snapshot());
   const key = S.pcoin + '/' + S.pdays, hit = C.chart && C.chart[key], svg = $('psvg'), note = $('pnote'), fig = $('pxFig');
-  const busyCg = Date.now() < cgHold;
+  /* CoinGecko が休み中でも、Coinbase にあるコインは予備から取れるので待たない */
+  const busyCg = Date.now() < cgHold && !CB[S.pcoin];
   const waiting = (pxFail[key] && Date.now() - pxFail[key] < 6e4) || busyCg;
   let guided = false;
   if (hit) {
@@ -1759,7 +1842,8 @@ function renderPrice() {
     /* 「いま」は上の大きい数字で出しているのでここでは繰り返さない。
        グラフのデータは円だけなので、ドル表示のときはそのむねを添える */
     note.innerHTML = `この期間で <b style="font-weight:600;color:${df >= 0 ? 'var(--ok)' : 'var(--warn)'}">${df >= 0 ? '+' : '−'}${Math.abs(df).toFixed(1)}%</b>　${esc(agoW(hit.at, '取得'))}` +
-      (S.cur === 'usd' ? '　グラフの目盛りは円です' : '');
+      (S.cur === 'usd' ? '　グラフの目盛りは円です' : '') +
+      (hit.src === 'cb' ? '<br>CoinGecko が混んでいたので、Coinbase のドル建てを今の為替で円に直しています' : '');
   } else {
     svg.innerHTML = ''; svg._geo = null; pxPts = null; pxDrawn = '';
     $('pxHl').innerHTML = '';
@@ -1774,7 +1858,7 @@ function renderPrice() {
      失敗したとき・混み合っているときは少し間を置く（置かないと、ずっと取りにいき続けてしまう） */
   if (S.view !== 'px') return;
   const force = pxForce; pxForce = false;
-  const stale = hit && (force || Date.now() - hit.at > chartTtl(S.pdays));
+  const stale = hit && (force || Date.now() - hit.at > ttlOf(hit, S.pdays));
   clearTimeout(pxTimer);
   if ((!hit || stale) && pBusy !== key && !waiting) {
     /* スワイプで次々めくっているときは、止まってから取りにいく。途中のコインまで取ると回数制限に当たる */
@@ -1790,18 +1874,83 @@ function renderPrice() {
     pxTimer = setTimeout(() => { if (S.view === 'px') renderPrice(); }, cgHold - Date.now() + 300);
   }
 }
+/* ステーキング報酬を、増えた日の時価で円にする（日本の税金では、受け取った時点の時価が雑所得の収入になるため）。
+   その日の価格は、記録に残した価格（history の px）→ 無ければ日ごとの価格（C.dpx）。
+   stLINK の報酬は LINK の価格で数える */
+const RW = [
+  {sym:'ETH', d:4, pk:'eth', id:'ethereum', get:h => num(h.sq && h.sq.eth)},
+  {sym:'stLINK', d:2, pk:'link', id:'chainlink', get:h => num(h.sl)},
+  {sym:'SOL', d:3, pk:'sol', id:'solana', get:h => num(h.sq && h.sq.sol)},
+  {sym:'TRX', d:1, pk:'trx', id:'tron', get:h => num(h.sq && h.sq.trx)}
+];
+/* 日ごとの価格（円）を1年分。CoinGecko → だめなら Coinbase（ドル建てを今の為替で換算＝目安）。12時間覚える */
+async function fetchDailyPx(id) {
+  if (!C.dpx || typeof C.dpx !== 'object') C.dpx = {};
+  let m = {}, src = 'cg';
+  try {
+    if (Date.now() < cgHold) throw new Error('hold');
+    const j = await cg('https://api.coingecko.com/api/v3/coins/' + encodeURIComponent(id) + '/market_chart?vs_currency=jpy&days=365');
+    ((j && j.prices) || []).forEach(a => { m[dayKey(new Date(a[0]))] = a[1]; });
+    if (!Object.keys(m).length) throw new Error('empty');
+  } catch (e) {
+    if (!CB[id]) throw e;
+    m = {}; (await cbCandles(id, 365, 86400)).forEach(a => { m[dayKey(new Date(a[0]))] = a[1]; }); src = 'cb';
+  }
+  C.dpx[id] = {at:Date.now(), m, src}; saveC();
+}
+let dpxBusy = false, dpxFailAt = 0;
+function needDpx(ids) {
+  if (dpxBusy || Date.now() - dpxFailAt < 10 * 60e3) return;
+  const todo = ids.filter(id => !(C.dpx && C.dpx[id] && Date.now() - C.dpx[id].at < 12 * 3600e3));
+  if (!todo.length) return;
+  dpxBusy = true;
+  (async () => {
+    let bad = 0;
+    for (const id of todo) { try { await fetchDailyPx(id); } catch (e) { bad++; } await wait(700); }
+    if (bad) dpxFailAt = Date.now();
+  })().finally(() => { dpxBusy = false; dirty.add('stake'); if (S.view === 'stake') paint(); });
+}
+const shiftDay = (d, n) => dayKey(new Date(Date.parse(d + 'T12:00:00') + n * 864e5));
+function pxOn(it, d, hmap) {
+  const h = hmap.get(d);
+  if (h && h.px && h.px[it.pk] > 0) return {v:h.px[it.pk], s:'記録'};
+  const D = C.dpx && C.dpx[it.id];
+  if (!D || !D.m) return null;
+  for (const n of [0, -1, 1, -2, 2, -3, 3]) { const v = D.m[shiftDay(d, n)]; if (v > 0) return {v, s:D.src === 'cb' ? 'Coinbase（ドルを今の為替で換算）' : 'CoinGecko'}; }
+  return null;
+}
+let rwRows = [];
 function renderRewards() {
-  const list = [
-    {sym:'ETH', d:4, get:h => num(h.sq && h.sq.eth)},
-    {sym:'stLINK', d:2, get:h => num(h.sl)},
-    {sym:'SOL', d:3, get:h => num(h.sq && h.sq.sol)},
-    {sym:'TRX', d:1, get:h => num(h.sq && h.sq.trx)}
-  ];
-  const out = list.map(it => ({it, r:rewardsOf(it.get)})).filter(x => x.r && x.r.sum > 0);
+  const hmap = new Map(S.history.map(h => [h.d, h]));
+  const rows = [], need = new Set();
+  const out = RW.map(it => ({it, r:rewardsOf(it.get)})).filter(x => x.r && x.r.sum > 0);
+  out.forEach(({it, r}) => {
+    r.yen = 0; r.miss = 0;
+    r.ev.forEach(e => {
+      const p = pxOn(it, e.d, hmap);
+      if (p) { const y = e.q * p.v; r.yen += y; rows.push({d:e.d, sym:it.sym, q:e.q, dq:it.d, p:p.v, y, s:p.s}); }
+      else { r.miss += e.q; need.add(it.id); if (!r.old || e.d < r.old) r.old = e.d; }
+    });
+  });
+  if (need.size) needDpx([...need]);
+  rwRows = rows.sort((a, b) => dcmp(a.d, b.d));
+  const Y = {};
+  rows.forEach(x => { const y = x.d.slice(0, 4); const o = Y[y] || (Y[y] = {y, t:0, by:{}}); o.t += x.y; o.by[x.sym] = (o.by[x.sym] || 0) + x.y; });
+  const years = Object.values(Y).sort((a, b) => dcmp(b.y, a.y));
+  const missing = out.some(x => x.r.miss > 0);
+  /* 過去の価格は1年分しか取れない。それより前の日の分は、記録に価格が無ければ円にできない */
+  const tooOld = out.some(x => x.r.old && dayNo(x.r.old) < dayNo(dayKey()) - 360);
   $('rewards').innerHTML = out.length
     ? out.map(({it, r}) => `<div class="rwrow"><div class="nm">${esc(it.sym)}</div>
         <div class="d num">${esc(r.from.replace(/-/g, '/'))} から ${r.days}日</div>
-        <div class="v">+${esc(qty(r.sum, it.d))}</div></div>`).join('')
+        <div class="v">+${esc(qty(r.sum, it.d))}${r.yen > 0 ? `<div class="rwy num">≈ ${mny(r.yen)}</div>` : ''}</div></div>`).join('') +
+      (years.length ? `<div class="rwyr"><div class="rwyh">年ごとの報酬（受け取った日の時価で円換算）</div>` +
+        years.map(y => `<div class="rwyl"><span class="num">${esc(y.y)}年</span><b class="num">${mny(y.t)}</b></div>
+          <div class="rwyb num">${Object.keys(y.by).map(k => esc(k) + ' ' + mny(y.by[k])).join('　')}</div>`).join('') + '</div>' : '') +
+      (missing ? `<p class="note">${dpxBusy ? '円に直すための過去の価格を取りにいっています…'
+        : tooOld ? '過去の価格は1年分しか取れないため、それより前の日の分は円の合計に入っていません（今後の記録には、その日の価格を一緒に残します）。'
+        : '価格が分からない日の分は、円の合計に入っていません（取れれば次に開いたときに入ります）。'}</p>` : '') +
+      (rows.length ? '<div class="step"><button class="btn sm" id="rwCsv">申告用のCSV</button></div>' : '')
     : '<p class="empty">まだ計算できる記録がありません。何日か更新を続けると出ます。</p>';
 }
 function renderVs() {
@@ -1827,6 +1976,8 @@ function renderSet() {
   set('ethAddr', S.ethAddr); set('btcAddr', S.btcAddr); set('stakedEth', S.stakedEth);
   set('solAddr', S.solAddr); set('trxAddr', S.trxAddr); set('ltcAddr', S.ltcAddr);
   set('stakedSol', S.stakedSol);
+  $('an-stakedEth').textContent = ethAuto() > 0
+    ? 'Trust Nodes（Kiln）の持分から ' + qty(ethAuto(), 5) + ' ETH 見つかりました' + (num(S.stakedEth) ? '。この欄の値は二重にならないよう使っていません' : '') : '';
   $('an-stakedSol').textContent = solAuto() > 0
     ? 'アドレスから ' + qty(solAuto(), 4) + ' SOL 見つかりました' + (num(S.stakedSol) ? '。この欄の値は二重にならないよう使っていません' : '') : '';
   document.querySelectorAll('[data-hp]').forEach(b => b.classList.toggle('on', (b.dataset.hp === '1') === (S.haptic !== false)));
@@ -1876,7 +2027,15 @@ function applyLock(on) {
   locked = on;
   document.documentElement.classList.toggle('locked', on);
   $('lockv').hidden = !on;
-  if (on) { $('lockPin').value = ''; $('lockBio').hidden = !(S.lock && S.lock.wa); setTimeout(() => $('lockPin').focus(), 50); }
+  if (on) {
+    $('lockPin').value = ''; $('lockMsg').textContent = '';
+    const bio = !!(S.lock && S.lock.wa && window.PublicKeyCredential);
+    $('lockBio').hidden = !bio;
+    /* 顔や指紋を登録していれば、ロック画面が出たらすぐ Face ID を立ち上げる（キーボードは出さない）。
+       端末が「ボタンを押してから」を求めて断ったら、黙ってボタンを残す */
+    if (bio) setTimeout(() => tryBio(true), 300);
+    else setTimeout(() => $('lockPin').focus(), 50);
+  }
 }
 async function tryPin() {
   const v = $('lockPin').value.trim();
@@ -1884,13 +2043,16 @@ async function tryPin() {
   if (await pinHash(S.lock.salt, v) === S.lock.hash) { applyLock(false); buzz(1); }
   else { $('lockMsg').textContent = 'ちがうようです。もう一度入れてください'; $('lockPin').value = ''; buzz(2); }
 }
-async function tryBio() {
-  if (!(S.lock && S.lock.wa) || !window.PublicKeyCredential) return;
+let bioBusy = false;
+async function tryBio(auto) {
+  if (!(S.lock && S.lock.wa) || !window.PublicKeyCredential || bioBusy || !locked) return;
+  bioBusy = true;
   try {
     const ch = crypto.getRandomValues(new Uint8Array(32));
     await navigator.credentials.get({publicKey:{challenge:ch, allowCredentials:[{type:'public-key', id:unb64(S.lock.wa)}], userVerification:'required', timeout:60000}});
     applyLock(false); buzz(1);
-  } catch (e) { $('lockMsg').textContent = '顔や指紋で開けませんでした。暗証番号を入れてください'; }
+  } catch (e) { if (auto !== true) $('lockMsg').textContent = '顔や指紋で開けませんでした。暗証番号を入れてください'; }
+  finally { bioBusy = false; }
 }
 function renderLock() {
   const box = $('lockSet'), on = !!S.lock;
@@ -1935,7 +2097,7 @@ document.addEventListener('click', async e => {
   }
 });
 $('lockGo').addEventListener('click', tryPin);
-$('lockBio').addEventListener('click', tryBio);
+$('lockBio').addEventListener('click', () => tryBio(false));
 $('lockPin').addEventListener('keydown', e => { if (e.key === 'Enter') tryPin(); });
 const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 /* 総資産の数字を、前の値から新しい値へ 0.7秒かけて転がす。終わりにかけてゆっくり。
@@ -2327,6 +2489,18 @@ const dl = (name, text, type) => {
     return true;
   } catch(e) { return false; }
 };
+/* ファイルを渡す。指で操作する端末（iPhone）は共有シートを出す。「"ファイル"に保存」→ iCloud Drive を選べば機種変更しても残る。
+   共有シートが無い・PCなら、今までどおりダウンロード。戻り値 'shared' | 'saved' | 'cancel' | 'fail' */
+async function saveFile(name, text, type) {
+  try {
+    const f = new File([text], name, {type:type || 'application/json'});
+    if (matchMedia('(pointer:coarse)').matches && navigator.canShare && navigator.canShare({files:[f]})) {
+      await navigator.share({files:[f]});
+      return 'shared';
+    }
+  } catch (e) { if (e && e.name === 'AbortError') return 'cancel'; }
+  return dl(name, text, type) ? 'saved' : 'fail';
+}
 const markBackup = () => { S.bkAt = Date.now(); save(); renderTop(window._sn || snapshot()); renderSet(); };
 function applyBackup(text) {
   const j = JSON.parse(text);
@@ -2335,13 +2509,15 @@ function applyBackup(text) {
   $('others').innerHTML = '';
   render(); refresh();
 }
-$('expBtn').addEventListener('click', () => {
+$('expBtn').addEventListener('click', async () => {
   const t = JSON.stringify({app:'triad', v:1, at:new Date().toISOString(), data:S});
   $('backup').value = t;
-  $('bkMsg').textContent = dl('triad-backup-' + dayKey() + '.json', t)
-    ? 'ファイルに保存しました。「ファイル」アプリやiCloud Driveなど、なくさない場所に置いてください。'
+  const r = await saveFile('triad-backup-' + dayKey() + '.json', t);
+  $('bkMsg').textContent = r === 'shared' ? '渡しました。「"ファイル"に保存」→ iCloud Drive を選んでおくと、機種変更しても残ります。'
+    : r === 'saved' ? 'ファイルに保存しました。「ファイル」アプリやiCloud Driveなど、なくさない場所に置いてください。'
+    : r === 'cancel' ? 'やめました。'
     : '保存できませんでした。下の「コピー」から文字で控えてください。';
-  markBackup();
+  if (r === 'shared' || r === 'saved') markBackup();
 });
 $('fileBtn').addEventListener('click', () => $('fileIn').click());
 $('fileIn').addEventListener('change', async e => {
@@ -2350,7 +2526,20 @@ $('fileIn').addEventListener('change', async e => {
   catch(err) { $('bkMsg').textContent = '読み込めませんでした（' + String(err.message || err) + '）。Triadで書き出したファイルを選んでください。'; }
   e.target.value = '';
 });
-$('csvBtn').addEventListener('click', () => {
+/* 申告用のCSV：報酬を受け取った日ごとに、枚数・その日の単価・円換算・価格の出どころ。最後に年ごとの合計 */
+document.addEventListener('click', async e => {
+  if (!e.target.closest('#rwCsv')) return;
+  const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+  const L = [['# ステーキング報酬（増えた日の時価で円換算した目安）'], ['date', 'coin', 'qty', 'price_jpy', 'value_jpy', 'price_source']];
+  rwRows.forEach(x => L.push([x.d, x.sym, x.q.toFixed(8), Math.round(x.p * 100) / 100, Math.round(x.y), x.s]));
+  const Y = {}; rwRows.forEach(x => { const y = x.d.slice(0, 4); Y[y] = (Y[y] || 0) + x.y; });
+  L.push([], ['# 年ごとの合計'], ['year', 'value_jpy']);
+  Object.keys(Y).sort().forEach(y => L.push([y, Math.round(Y[y])]));
+  const text = '\ufeff' + L.map(r => r.map(q).join(',')).join('\r\n');
+  const r = await saveFile('triad-staking-' + dayKey() + '.csv', text, 'text/csv');
+  if (r === 'fail') alert('書き出せませんでした。');
+});
+$('csvBtn').addEventListener('click', async () => {
   const q = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
   const L = [['# 日次の記録'], ['date', 'total_jpy', 'btc_pct', 'eth_pct', 'link_pct', 'other_pct', 'btc_qty', 'eth_qty', 'link_qty', 'stlink_qty']];
   S.history.forEach(h => L.push([h.d, h.total, (h.r.btc * 100).toFixed(2), (h.r.eth * 100).toFixed(2), (h.r.link * 100).toFixed(2), (h.r.other * 100).toFixed(2), h.q.btc, h.q.eth, h.q.link, h.sl]));
@@ -2360,7 +2549,8 @@ $('csvBtn').addEventListener('click', () => {
   yearly().slice().reverse().forEach(y => L.push([y.y, y.start, y.end, y.inv, y.diff, y.gain]));
   /* Excelが文字化けしないようにBOMを付ける */
   const text = '\ufeff' + L.map(r => r.map(q).join(',')).join('\r\n');
-  $('bkMsg').textContent = dl('triad-' + dayKey() + '.csv', text, 'text/csv') ? 'CSVを書き出しました。' : '書き出せませんでした。';
+  const r = await saveFile('triad-' + dayKey() + '.csv', text, 'text/csv');
+  $('bkMsg').textContent = r === 'cancel' ? 'やめました。' : r === 'fail' ? '書き出せませんでした。' : 'CSVを書き出しました。';
 });
 $('copyBtn').addEventListener('click', async () => {
   if (!$('backup').value) $('backup').value = JSON.stringify({app:'triad', v:1, at:new Date().toISOString(), data:S});
