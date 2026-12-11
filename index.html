@@ -1276,15 +1276,19 @@ function plan(sn, amount) {
   MAIN.forEach(c => need[c.k] = Math.max(0, T[c.k] / 100 * newT - sn.v[c.k]));
   const sumNeed = need.btc + need.eth + need.link;
   const raw = {};
-  MAIN.forEach(c => raw[c.k] = sumNeed >= A ? (sumNeed ? A * need[c.k] / sumNeed : A * T[c.k] / tm) : need[c.k] + (A - sumNeed) * T[c.k] / tm);
+  /* BTC・ETH・LINK の目標が全部0なら、振り分ける先が無い（割り算で NaN にしない） */
+  const share = k => tm > 0 ? T[k] / tm : 0;
+  MAIN.forEach(c => raw[c.k] = sumNeed >= A ? (sumNeed ? A * need[c.k] / sumNeed : A * share(c.k)) : need[c.k] + (A - sumNeed) * share(c.k));
   const units = A / 1000, out = {};
   const parts = MAIN.map(c => ({k:c.k, f:raw[c.k] / 1000}));
   parts.forEach(p => out[p.k] = Math.floor(p.f));
-  let left = units - parts.reduce((s, p) => s + out[p.k], 0);
+  let left = tm > 0 ? units - parts.reduce((s, p) => s + out[p.k], 0) : 0;
   parts.sort((a, b) => (b.f % 1) - (a.f % 1)).forEach(p => { if (left > 0) { out[p.k]++; left--; } });
   MAIN.forEach(c => out[c.k] *= 1000);
   const v2 = {...sn.v}; MAIN.forEach(c => v2[c.k] += out[c.k]);
-  const r2 = {}; for (const k in v2) r2[k] = newT ? v2[k] / newT : 0;
+  /* 分母は実際に振り分けた分だけ足す（ふだんは A と同じ。振り分け先が無いときに比率の合計が100%を割らないように） */
+  const t2 = sn.total + out.btc + out.eth + out.link;
+  const r2 = {}; for (const k in v2) r2[k] = t2 ? v2[k] / t2 : 0;
   return {A, out, r2};
 }
 
@@ -2553,7 +2557,8 @@ bind('stakedSol', v => S.stakedSol = Math.max(0, num(v)));
 bind('mBtc', v => S.manual.btc = Math.max(0, num(v)));
 bind('mEth', v => S.manual.eth = Math.max(0, num(v)));
 bind('mLink', v => S.manual.link = Math.max(0, num(v)));
-[['tBtc', 'btc'], ['tEth', 'eth'], ['tLink', 'link'], ['tOther', 'other']].forEach(([id, k]) => bind(id, v => S.target[k] = Math.round(num(v))));
+/* 目標比率は 0〜100 の整数だけ */
+[['tBtc', 'btc'], ['tEth', 'eth'], ['tLink', 'link'], ['tOther', 'other']].forEach(([id, k]) => bind(id, v => S.target[k] = Math.max(0, Math.min(100, Math.round(num(v))))));
 MAIN.forEach(c => { const n = c.k[0].toUpperCase() + c.k.slice(1);
   bind('oc' + n + 'Y', v => S.openCost[c.k].yen = Math.max(0, num(v)));
   bind('oc' + n + 'Q', v => S.openCost[c.k].q = Math.max(0, num(v))); });
