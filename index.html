@@ -2214,17 +2214,26 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 /* 総資産の数字を、前の値から新しい値へ 0.7秒かけて転がす。終わりにかけてゆっくり。
    初回・伏せているとき・動きを減らす設定・画面が裏にあるときは、すぐに出す */
 let shownTotal = null, rollRaf = 0;
+/* 桁が多くて画面の幅に入らないときだけ、総額の文字を小さくする（はみ出して横にずれるのを防ぐ）。測るのは最後の値だけ */
+function fitTotal() {
+  /* ボタンは中身の幅に広がるので、親（.hero）の幅と比べる */
+  const el = $('total'), w = el.parentElement.clientWidth; el.style.fontSize = '';
+  if (w && el.scrollWidth > w) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * w / el.scrollWidth * 0.97).toFixed(1) + 'px';
+}
+addEventListener('resize', () => fitTotal());
 function setTotal(v) {
   const el = $('total'), fmt = x => x ? mny(x) : '—';
   cancelAnimationFrame(rollRaf);
   const from = shownTotal; shownTotal = v;
-  if (!from || !v || from === v || S.hide || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = fmt(v); return; }
+  if (!from || !v || from === v || S.hide || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) { el.textContent = fmt(v); fitTotal(); return; }
   const t0 = performance.now(), D = 700;
   const step = now => {
     const k = Math.min(1, (now - t0) / D), e = 1 - Math.pow(1 - k, 4);
     el.textContent = fmt(from + (v - from) * e);
-    if (k < 1) rollRaf = requestAnimationFrame(step);
+    if (k < 1) rollRaf = requestAnimationFrame(step); else fitTotal();
   };
+  /* 転がっている間にはみ出さないよう、長いほうの桁で大きさを決めておく */
+  el.textContent = fmt(Math.max(from, v)); fitTotal();
   rollRaf = requestAnimationFrame(step);
 }
 /* 「◯分前に更新」は、価格が実際に取れた時刻で出す。
