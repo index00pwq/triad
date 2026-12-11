@@ -2031,9 +2031,10 @@ function applyLock(on) {
     $('lockPin').value = ''; $('lockMsg').textContent = '';
     const bio = !!(S.lock && S.lock.wa && window.PublicKeyCredential);
     $('lockBio').hidden = !bio;
-    /* 顔や指紋を登録していれば、ロック画面が出たらすぐ Face ID を立ち上げる（キーボードは出さない）。
+    /* 顔や指紋で一度でも開けたこと（waOk）がある端末だけ、ロック画面が出たらすぐ Face ID を立ち上げる（キーボードは出さない）。
+       確かめていないまま立ち上げると、この端末に無いパスキーを探しに行って「別の端末のパスキー」の画面が出てしまうため。
        端末が「ボタンを押してから」を求めて断ったら、黙ってボタンを残す */
-    if (bio) setTimeout(() => tryBio(true), 300);
+    if (bio && S.lock.waOk) setTimeout(() => tryBio(true), 300);
     else setTimeout(() => $('lockPin').focus(), 50);
   }
 }
@@ -2044,24 +2045,33 @@ async function tryPin() {
   else { $('lockMsg').textContent = 'ちがうようです。もう一度入れてください'; $('lockPin').value = ''; buzz(2); }
 }
 let bioBusy = false;
+/* 登録したパスキーを呼び出す。transports:'internal' で「この端末の中」と伝え、別の端末（QRコード）を探しに行かせない */
+const bioGet = () => navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),
+  allowCredentials:[{type:'public-key', id:unb64(S.lock.wa), transports:['internal']}], userVerification:'required', timeout:60000}});
+const bioErr = e => e && e.name ? '（' + e.name + '）' : '';
 async function tryBio(auto) {
   if (!(S.lock && S.lock.wa) || !window.PublicKeyCredential || bioBusy || !locked) return;
   bioBusy = true;
   try {
-    const ch = crypto.getRandomValues(new Uint8Array(32));
-    await navigator.credentials.get({publicKey:{challenge:ch, allowCredentials:[{type:'public-key', id:unb64(S.lock.wa)}], userVerification:'required', timeout:60000}});
+    await bioGet();
+    if (!S.lock.waOk) { S.lock.waOk = Date.now(); save(); }
     applyLock(false); buzz(1);
-  } catch (e) { if (auto !== true) $('lockMsg').textContent = '顔や指紋で開けませんでした。暗証番号を入れてください'; }
+  } catch (e) {
+    if (auto !== true) $('lockMsg').textContent = '顔や指紋で開けませんでした' + bioErr(e) + '。暗証番号で開いたあと、設定 → Data → Lock の「試す」で確かめてください。';
+  }
   finally { bioBusy = false; }
 }
 function renderLock() {
   const box = $('lockSet'), on = !!S.lock;
   if (!canSub()) { box.innerHTML = '<p class="empty">この端末では暗証番号を作れません（安全な接続が必要です）。</p>'; return; }
   if (box.contains(document.activeElement)) return;
+  const wa = on && S.lock.wa, pk = !!window.PublicKeyCredential;
   box.innerHTML = on
-    ? '<p class="note" style="margin-top:0">いま、開くときに暗証番号を聞きます。' + (S.lock.wa ? '顔や指紋でも開けます。' : '') + '</p>' +
-      '<div class="step"><button class="btn sm" id="lkOff">やめる</button>' +
-      (window.PublicKeyCredential ? `<button class="btn sm" id="lkBio">${S.lock.wa ? '顔や指紋をやめる' : '顔や指紋でも開く'}</button>` : '') + '</div>'
+    ? '<p class="note" style="margin-top:0">いま、開くときに暗証番号を聞きます。' +
+        (!wa ? '' : S.lock.waOk ? '顔や指紋でも開けます（このiPhoneで確認済み）。' : '顔や指紋を登録しました。<b>下の「試す」で一度確かめてください</b>。確かめるまでは、ロック画面で自動では立ち上げません。') + '</p>' +
+      '<div class="step"><button class="btn sm" id="lkOff">ロックをやめる</button>' +
+      (!pk ? '' : wa ? '<button class="btn sm" id="lkTry">試す</button><button class="btn sm" id="lkRe">登録し直す</button><button class="btn sm" id="lkBioOff">顔や指紋をやめる</button>'
+        : '<button class="btn sm" id="lkBio">顔や指紋でも開く</button>') + '</div>'
     : '<div class="grid2"><div class="field"><label for="lkA">暗証番号（数字4〜8桁）</label><input id="lkA" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div>' +
       '<div class="field"><label for="lkB">もう一度</label><input id="lkB" type="password" inputmode="numeric" maxlength="8" autocomplete="off"></div></div>' +
       '<div class="step"><button class="btn sm" id="lkOn">設定する</button></div>';
@@ -2081,9 +2091,21 @@ document.addEventListener('click', async e => {
     if (await pinHash(S.lock.salt, String(v).trim()) !== S.lock.hash) { $('lockErr').textContent = 'ちがうようです。'; return; }
     S.lock = null; $('lockErr').textContent = ''; save(); renderLock();
   }
-  if (e.target.closest('#lkBio')) {
+  if (e.target.closest('#lkBioOff')) { S.lock.wa = null; S.lock.waOk = 0; $('lockErr').textContent = ''; save(); renderLock(); return; }
+  /* 登録したパスキーが、このiPhoneから本当に呼び出せるか確かめる */
+  if (e.target.closest('#lkTry')) {
     const er = $('lockErr');
-    if (S.lock.wa) { S.lock.wa = null; er.textContent = ''; save(); renderLock(); return; }
+    try {
+      await bioGet();
+      S.lock.waOk = Date.now(); save(); renderLock(); buzz(1);
+      er.textContent = '使えました。次からはロック画面ですぐ Face ID が立ち上がります。';
+    } catch (err) {
+      er.textContent = 'このiPhoneでは呼び出せませんでした' + bioErr(err) + '。「登録し直す」を押して、出てきた画面で「続ける」を選んでください。';
+    }
+    return;
+  }
+  if (e.target.closest('#lkBio') || e.target.closest('#lkRe')) {
+    const er = $('lockErr');
     try {
       const ch = crypto.getRandomValues(new Uint8Array(32)), uid = crypto.getRandomValues(new Uint8Array(16));
       const c = await navigator.credentials.create({publicKey:{
@@ -2092,8 +2114,12 @@ document.addEventListener('click', async e => {
         authenticatorSelection:{authenticatorAttachment:'platform', userVerification:'required', residentKey:'preferred'},
         timeout:60000, attestation:'none'}});
       if (!c) throw new Error('no cred');
-      S.lock.wa = b64(c.rawId); er.textContent = ''; save(); renderLock(); buzz(1);
-    } catch (err) { er.textContent = 'この端末では顔や指紋を登録できませんでした。暗証番号だけで開きます。'; }
+      S.lock.wa = b64(c.rawId); S.lock.waOk = 0; save(); renderLock(); buzz(1);
+      er.textContent = '登録しました。続けて「試す」を押して、呼び出せるか確かめてください。';
+    } catch (err) {
+      er.textContent = (err && err.name === 'NotAllowedError' ? '登録が取り消されたか、時間切れになりました' : 'この端末では顔や指紋を登録できませんでした') +
+        bioErr(err) + '。暗証番号はこれまでどおり使えます。';
+    }
   }
 });
 $('lockGo').addEventListener('click', tryPin);
