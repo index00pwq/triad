@@ -1184,7 +1184,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-11b';
+const BUILD = '2026-12-11c';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
