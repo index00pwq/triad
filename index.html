@@ -1228,9 +1228,13 @@ const JOBS = {価格:fetchPrices, ETH:fetchEth, BTC:fetchBtc, その他:fetchOth
 /* 更新は同時に1つだけ。起動・復帰・自動・引っ張るが重なると、同じAPIを続けて叩いて回数制限に当たる。
    走っている最中に頼まれたら、その終わりを待って同じ結果を使う */
 let busy = null;
+/* 取りにいくアドレスとコインの組み合わせ。取っている最中に設定で変えられたら、終わったあとにもう一度取る
+   （変える前のアドレスの残高が、新しいアドレスの欄の横に出たままになっていた） */
+const addrSig = () => [S.ethAddr, S.btcAddr, S.solAddr, S.trxAddr, S.ltcAddr, S.others.map(o => o.id + ':' + (o.contract || '')).join(',')].join('|');
 function runJobs(keys, byUser) {
   const ng = () => Object.values(status).indexOf('ng') >= 0;
   if (busy) return busy.then(() => { if (byUser) buzz(ng() ? 2 : 1); });
+  const sig0 = addrSig();
   busy = (async () => {
     const b = $('refresh'); b.classList.add('spin'); b.disabled = true;
     try {
@@ -1247,7 +1251,7 @@ function runJobs(keys, byUser) {
     render();
     if (byUser) buzz(ng() ? 2 : 1);
   })().finally(() => { busy = null; });
-  return busy;
+  return busy.then(() => { if (addrSig() !== sig0) return runJobs(Object.keys(JOBS), false); });
 }
 const refresh = byUser => runJobs(Object.keys(JOBS), byUser);
 
