@@ -2649,7 +2649,11 @@ $('fileBtn').addEventListener('click', () => $('fileIn').click());
 $('fileIn').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; if (!f) return;
   try { applyBackup(await f.text()); $('bkMsg').textContent = '読み込みました。'; }
-  catch(err) { $('bkMsg').textContent = '読み込めませんでした（' + String(err.message || err) + '）。Triadで書き出したファイルを選んでください。'; }
+  catch(err) {
+    /* JSON の読み取りエラーは英語で長いので、そのまま出さない */
+    const why = err instanceof SyntaxError ? '中身がバックアップの形ではありません' : String(err.message || err);
+    $('bkMsg').textContent = '読み込めませんでした（' + why + '）。Triadの「ファイルに保存」で書き出したファイルを選んでください。';
+  }
   e.target.value = '';
 });
 /* 申告用のCSV：報酬を受け取った日ごとに、枚数・その日の単価・円換算・価格の出どころ。最後に年ごとの合計 */
