@@ -722,6 +722,7 @@ const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
   interval:10,           /* 自動更新の間隔（分）。0でしない */
   buys:[],               /* 積立の実行記録 [{d, k, yen, q}] */
   openCost:{btc:{yen:0, q:0}, eth:{yen:0, q:0}, link:{yen:0, q:0}},  /* 記録を付ける前からの元本 */
+  wq:{}, wnew:[],  /* ウォレットの枚数の見張り（基準）と、記録を勧めている増えた分 */
   addrName:{},           /* アドレスごとの名前 {アドレス: '名前'} */
   bkAt:0,                /* 最後にバックアップした時刻 */
   lock:null};            /* 画面ロック {salt, hash, wa:資格情報ID} */
@@ -825,6 +826,9 @@ function migrate() {
     .sort((a, b) => a.d < b.d ? -1 : 1);
   if (!S.openCost || typeof S.openCost !== 'object') S.openCost = {};
   MAIN.forEach(c => { const o = S.openCost[c.k]; S.openCost[c.k] = {yen:Math.max(0, num(o && o.yen)), q:Math.max(0, num(o && o.q))}; });
+  if (!S.wq || typeof S.wq !== 'object' || Array.isArray(S.wq)) S.wq = {};
+  if (!Array.isArray(S.wnew)) S.wnew = [];
+  S.wnew = S.wnew.filter(x => x && MAIN.some(c => c.k === x.k) && num(x.q) > 0);
   if (!S.otherTarget || typeof S.otherTarget !== 'object') S.otherTarget = {};
   if (!S.addrName || typeof S.addrName !== 'object') S.addrName = {};
   S.maskAddr = S.maskAddr === true;
@@ -1183,7 +1187,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-12a';
+const BUILD = '2026-12-12b';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1242,6 +1246,7 @@ function runJobs(keys, byUser) {
       keys.forEach((k, i) => { if (res[i].status === 'rejected') logErr(k, res[i].reason); });
       C.t.last = Date.now(); saveC();
     } finally { b.classList.remove('spin'); b.disabled = false; }
+    try { watchWallet(keys); } catch (e) { logErr('見張り', e); }
     recordToday(snapshot());
     /* 自分で更新したときは、見ているチャートも取り直す */
     if (byUser && S.view === 'px') pxForce = true;
@@ -1253,6 +1258,60 @@ function runJobs(keys, byUser) {
   return busy.then(() => { if (addrSig() !== sig0) return runJobs(Object.keys(JOBS), false); });
 }
 const refresh = byUser => runJobs(Object.keys(JOBS), byUser);
+
+/* ---------- ウォレットに増えた分を見つけて、記録を勧める ----------
+   枚数はウォレットから数えるが、いくら払ったかはウォレットからは分からない（取引所の連携はAPIキーが要る）。
+   なので、ウォレットの枚数が増えたら「買った分として記録しますか」と聞く。値段はその時点の価格での見積もり。
+   S.wq[k] = {q:基準の枚数, at, a:アドレスの指紋}。アドレスそのものは持たない */
+const WALLET = {
+  btc:{job:'BTC', addr:() => S.btcAddr, q:() => C.bal.btc, id:'bitcoin'},
+  eth:{job:'ETH', addr:() => S.ethAddr, q:() => C.bal.eth + ((C.bal.staked && C.bal.staked.ETH) || 0), id:'ethereum'},
+  link:{job:'ETH', addr:() => S.ethAddr, q:() => C.bal.stlink, id:'chainlink'}
+};
+const fprint = t => { let h = 5381; for (const ch of String(t || '').trim()) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return h.toString(36); };
+function watchWallet(keys) {
+  const now = Date.now();
+  MAIN.forEach(c => {
+    const w = WALLET[c.k];
+    if (!keys.includes(w.job)) return;
+    /* アドレスが無いときは見張らない。あとで入れたら、その時点の枚数から見張り始める */
+    if (status[w.job] === 'skip') { delete S.wq[c.k]; return; }
+    if (status[w.job] !== 'ok') return;
+    const px = C.prices && C.prices[w.id] && C.prices[w.id].jpy; if (!(px > 0)) return;
+    const q = w.q(), a = fprint(w.addr()), b = S.wq[c.k];
+    /* 初めて・アドレスを変えたときは、今の枚数を基準にするだけ（もともと持っていた分を聞かない） */
+    if (!b || b.a !== a) { S.wq[c.k] = {q, at:now, a}; return; }
+    const d = q - b.q, days = Math.min(7, Math.max(1, (now - b.at) / 864e5));
+    b.q = q; b.at = now;
+    if (!(d > 0)) return;
+    /* ステーキングの報酬（1日0.3%まで）と、1,000円に満たない増え方は、買った分とはみなさない */
+    if (d * px < 1000 || d <= (q - d) * 0.003 * days) return;
+    /* 「この内容で買った」で記録して、まだ届いていなかった分と突き合わせる（古い順に）。
+       一部だけ移したときは、残りを次に届く分のために取っておく。30日届かなかったものは待たない */
+    let got = 0;
+    S.buys.filter(x => x.k === c.k && x.w).sort((x, y) => x.w - y.w).forEach(x => {
+      if (now - x.w > 30 * 864e5) { delete x.w; return; }
+      if (got > 0 && got + x.q > d * 1.3) return;
+      got += x.q; delete x.w;
+    });
+    /* 記録済みの分を引いて、まだ大きく残るものだけ聞く（送金手数料や値動きのずれは3割まで見逃す） */
+    const extra = d - got;
+    if (!(extra * px >= 1000 && extra > got * 0.3)) return;
+    const p = S.wnew.find(x => x.k === c.k);
+    if (p) { p.q += extra; p.yen += extra * px; p.at = now; }
+    else S.wnew.push({k:c.k, q:extra, yen:extra * px, at:now});
+  });
+  save();
+}
+/* 記録を勧めるお知らせ。払った額は見積もりを入れておき、直せるようにする（取引所ではドルで払うため） */
+function wnewHtml() {
+  return S.wnew.map((x, i) => {
+    const c = MAIN.find(m => m.k === x.k), d = new Date(x.at);
+    return `<div class="notice">${esc(c.sym)} がウォレットで ${esc(qty(x.q, x.k === 'link' ? 2 : 6))} ${esc(c.sym)} 増えました（${d.getMonth() + 1}/${d.getDate()}、その時の価格で約 ${mny(x.yen)}）。取引所で買った分なら、払った額を記録すると元本と損益に入ります。
+      <div class="field" style="margin-top:10px"><label for="wnY${i}">払った額（円・手数料込み）</label><input id="wnY${i}" data-wny="${i}" inputmode="numeric" class="num" value="${S.hide ? '' : Math.round(x.yen)}" placeholder="${S.hide ? '空のままなら見積もりで記録' : ''}"></div>
+      <div><button class="btn sm dark" data-wnok="${i}">買った分として記録</button> <button class="btn sm" data-wnno="${i}">買った分ではない</button></div></div>`;
+  }).join('');
+}
 
 /* ---------- portfolio math ---------- */
 function snapshot() {
@@ -1350,7 +1409,8 @@ function recordBuy(sn) {
     const q = sn.px[c.k] ? y / sn.px[c.k] : 0;
     /* q は押したときの価格での目安。実際の枚数はウォレットから数える（ドル建てで買い、送金手数料も引かれるので一致しない）。
        以前は「手入力の枚数にも足す」があったが、ウォレットに移すと二重に数えるのでやめた */
-    S.buys.push({d, k:c.k, yen:y, q});
+    /* w：ウォレットに届くのを待っている印（押した時刻）。届いたら watchWallet() が外す。これがあるうちは、届いた分を「記録しますか」と聞かない */
+    S.buys.push({d, k:c.k, yen:y, q, w:Date.now()});
     any = true;
   });
   if (!any) return false;
@@ -2306,7 +2366,9 @@ function renderTop(sn) {
   else if (Object.values(status).includes('ng')) n.push(['取れなかった項目は前回の値のままです。上の赤い印をタップすると、それだけ取り直せます。', null, null]);
   if (S.history.length > 3 && Date.now() - S.bkAt > 30 * 864e5) n.push(['しばらくバックアップしていません。スマホを変えたりデータを消したりすると、記録は戻せません。', 'set', 'バックアップする', 'g-data']);
   if (!standalone() && /iPhone|iPad|Android/.test(navigator.userAgent)) n.push(['共有ボタン →「ホーム画面に追加」で、アプリとして開けるようになります。', null, null]);
-  $('notice').innerHTML = n.map(([t, go, lab, open]) =>
+  /* 払った額を打っている途中に描き直すと、入力が消えるので待つ */
+  if ($('notice').contains(document.activeElement)) return;
+  $('notice').innerHTML = wnewHtml() + n.map(([t, go, lab, open]) =>
     `<div class="notice">${esc(t)}${go ? `<div><button class="btn sm" data-go="${go}"${open ? ` data-open="${open}"` : ''}>${esc(lab)}</button></div>` : ''}</div>`).join('');
 }
 /* 描くのは今見ている画面だけ。ほかの画面は「描き直しが要る」印だけ付けて、開いたときに描く。
@@ -2383,6 +2445,21 @@ document.querySelector('.tabs').addEventListener('click', e => {
   show(b.dataset.v);
 });
 document.addEventListener('click', e => {
+  /* ウォレットに増えた分：記録する／しない */
+  const wk = e.target.closest('[data-wnok],[data-wnno]');
+  if (wk) {
+    const i = +(wk.dataset.wnok != null ? wk.dataset.wnok : wk.dataset.wnno), x = S.wnew[i];
+    if (!x) return;
+    if (wk.dataset.wnok != null) {
+      const inp = $('wnY' + i), y = Math.round(num(inp && inp.value));
+      S.buys.push({d:dayKey(new Date(x.at)), k:x.k, yen:y > 0 ? y : Math.round(x.yen), q:x.q});
+      S.buys.sort((a, b) => dcmp(a.d, b.d));
+      buzz(1);
+    }
+    S.wnew.splice(i, 1);
+    save(); render();
+    return;
+  }
   const g = e.target.closest('[data-go]');
   if (g) {
     show(g.dataset.go);
