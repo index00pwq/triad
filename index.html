@@ -286,13 +286,12 @@ html.pxscrub .pxtip{opacity:0}
     <div class="buy" id="buy"></div>
     <div class="after" id="after"></div>
     <div class="step"><button class="btn dark" id="doBuy">この内容で買った</button></div>
-    <label class="chk"><input type="checkbox" id="buyManual" checked> 取引所で買ったので、手入力の枚数にも足す</label>
-    <p class="note">1,000円単位に丸めています。枚数は今の価格での目安です。</p>
+    <p class="note">1,000円単位に丸めています。ドルと枚数は今の価格での目安です。買ったあとの枚数はウォレットから自動で数えるので、ここで枚数を入れる必要はありません。「この内容で買った」は、元本と損益を出すための記録です。</p>
     <p class="note" id="eta"></p>
   </div>
   <div class="card">
     <h2>Cost &amp; P/L</h2>
-    <p class="lead">「買った」で記録した分と、設定の Cost Basis に入れた分を足したものが投資元本です。損益は、それと今の評価額の差です。</p>
+    <p class="lead">「買った」で記録した分と、設定の Cost Basis に入れた分を足したものが投資元本です。損益は、それと今の評価額の差です。枚数はウォレットの実際の枚数で数えるので、送金手数料で減った分も平均取得単価に入ります。</p>
     <div id="pl"></div>
   </div>
   <div class="card">
@@ -439,7 +438,7 @@ textarea{min-height:96px;font-size:13px}
       <section class="sub">
 
       <h3>Manual Entry</h3>
-      <p class="lead">自動で取れない分を足します。ステーキング中のETH・SOL・TRXは、ウォレットのアドレスから自動で取れるので、ふつうは入力不要です。自動で取れないときだけ、Trust Walletのステーキング画面に出ている枚数を入れてください。</p>
+      <p class="lead">自動で取れない分を足します。ステーキング中のETH・SOL・TRXは、ウォレットのアドレスから自動で取れるので、ふつうは入力不要です。自動で取れないときだけ、Trust Walletのステーキング画面に出ている枚数を入れてください。<b style="font-weight:500">取引所で買ってウォレットに移した分は入れないでください</b>（ウォレットから自動で数えている分と二重になります）。</p>
       <div class="field"><label for="stakedEth">ステーキング中のETH（自動で取れないときだけ）</label><input id="stakedEth" inputmode="decimal"><div class="addr" id="an-stakedEth"></div></div>
       <div class="field"><label for="stakedSol">ステーキング中のSOL（自動で取れないときだけ）</label><input id="stakedSol" inputmode="decimal"><div class="addr" id="an-stakedSol"></div></div>
       <div class="grid2">
@@ -1184,7 +1183,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-11d';
+const BUILD = '2026-12-12a';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1310,6 +1309,25 @@ function costOf(k) {
   const b = S.buys.filter(x => x.k === k);
   return {yen:num(oc.yen) + b.reduce((s, x) => s + x.yen, 0), q:num(oc.q) + b.reduce((s, x) => s + x.q, 0)};
 }
+/* 元本と今の枚数から、平均取得単価と損益を出す。枚数はウォレット（＋手入力）の実際の枚数。
+   買った記録の枚数（rq）は押したときの価格での目安なので、平均には使わず、ずれの見当にだけ使う。
+   gap：'more' ウォレットが記録より1割以上多い（記録前から持っていた分の元本が入っていない）／
+        'less' 1割以上少ない（まだウォレットに移していない分がある）／'none' 元本の記録がない */
+function costView(k, sn) {
+  const ci = costOf(k), q = sn.q[k], now = sn.v[k];
+  const r = ci.q > 0 ? q / ci.q : 0;
+  const gap = ci.yen <= 0 ? (q > 0 ? 'none' : '') : ci.q <= 0 ? '' : r > 1.1 ? 'more' : r < 0.9 ? 'less' : '';
+  /* まだ大半を取引所に置いているとき（less）は、元本÷少ない枚数で平均が跳ね上がるだけなので出さない */
+  return {yen:ci.yen, rq:ci.q, q, now, avg:ci.yen > 0 && q > 0 && gap !== 'less' ? ci.yen / q : 0,
+    pl:now - ci.yen, plr:ci.yen > 0 ? (now - ci.yen) / ci.yen : 0, gap};
+}
+/* 以前の「手入力の枚数にも足す」（既定でオン）で足した枚数が、手入力に残っていそうか。
+   ウォレットから取れているのに、手入力が「買った」で記録した枚数の合計以下なら、そこから来たものとみなす */
+function dupManual(k) {
+  const m = num(S.manual[k]), bq = S.buys.filter(b => b.k === k).reduce((s, b) => s + b.q, 0);
+  const wal = k === 'btc' ? C.bal.btc : k === 'eth' ? C.bal.eth + ethStaked() : C.bal.stlink;
+  return m > 0 && bq > 0 && wal > 0 && m <= bq * 1.02 ? m : 0;
+}
 /* 今の積立額を続けたとき、BTC・ETH・LINKが目標比率に収まるまで何ヶ月か。
    価格は今のまま変わらないものとして数える（あくまで目安） */
 function etaMonths(sn) {
@@ -1330,8 +1348,9 @@ function recordBuy(sn) {
   MAIN.forEach(c => {
     const y = p.out[c.k]; if (!(y > 0)) return;
     const q = sn.px[c.k] ? y / sn.px[c.k] : 0;
+    /* q は押したときの価格での目安。実際の枚数はウォレットから数える（ドル建てで買い、送金手数料も引かれるので一致しない）。
+       以前は「手入力の枚数にも足す」があったが、ウォレットに移すと二重に数えるのでやめた */
     S.buys.push({d, k:c.k, yen:y, q});
-    if ($('buyManual').checked) S.manual[c.k] = num(S.manual[c.k]) + q;
     any = true;
   });
   if (!any) return false;
@@ -1529,9 +1548,11 @@ function renderPlan(sn) {
   const inp = $('monthly'); if (document.activeElement !== inp) inp.value = Number(S.monthly).toLocaleString('ja-JP');
   const p = plan(sn, S.monthly);
   if (!sn.total) { $('buy').innerHTML = '<p class="empty">価格と残高を取得すると、振り分けが出ます。</p>'; $('after').innerHTML = ''; $('eta').textContent = ''; return; }
+  /* 取引所ではドル建てで買うので、ドルの目安も添える（振り分けそのものは円の1,000円単位のまま） */
+  const fx = rate();
   $('buy').innerHTML = MAIN.map(c => `<div class="buyrow"><span class="dot" style="background:${c.color}"></span>
     <div class="nm">${c.sym}</div><div class="yen">${yen(p.out[c.k])}</div>
-    <div class="q num">約 ${qty(sn.px[c.k] ? p.out[c.k] / sn.px[c.k] : 0, c.k === 'link' ? 2 : 6)} ${c.sym}</div></div>`).join('');
+    <div class="q num">${fx > 0 && p.out[c.k] > 0 ? '約 ' + usd(p.out[c.k] * fx) + ' ・ ' : ''}約 ${qty(sn.px[c.k] ? p.out[c.k] / sn.px[c.k] : 0, c.k === 'link' ? 2 : 6)} ${c.sym}</div></div>`).join('');
   $('after').innerHTML = '買ったあとの比率' +
     `<div class="stack">${KEYS.map(k => `<span style="width:${p.r2[k] * 100}%;background:${COL[k]}"></span>`).join('')}</div>` +
     KEYS.map(k => `<span class="num">${LBL[k]} ${pct(p.r2[k])}</span>`).join('　');
@@ -1542,14 +1563,15 @@ function renderPlan(sn) {
        'このペースなら、あと約' + (m >= 24 ? Math.round(m / 12) + '年' : m + 'ヶ月') + 'でBTC・ETH・LINKが目標比率に収まります（価格が今のままの場合）。');
 }
 function renderPL(sn) {
-  let tIn = 0, tNow = 0, off = [];
+  let tIn = 0, tNow = 0;
+  const gaps = {more:[], less:[], none:[]};
   const rows = MAIN.map(c => {
-    const ci = costOf(c.k), now = sn.v[c.k];
-    tIn += ci.yen; tNow += now;
-    if (ci.q > 0 && Math.abs(sn.q[c.k] - ci.q) > Math.max(ci.q, sn.q[c.k]) * 0.01) off.push(c.sym);
-    if (ci.q <= 0 && sn.q[c.k] > 0) off.push(c.sym);
-    return {c, ci, now, avg:ci.q ? ci.yen / ci.q : 0, pl:now - ci.yen};
+    const cv = costView(c.k, sn);
+    tIn += cv.yen; tNow += cv.now;
+    if (cv.gap) gaps[cv.gap].push(c.sym);
+    return {c, ci:cv, now:cv.now, avg:cv.avg, pl:cv.pl};
   });
+  const dup = MAIN.map(c => ({c, m:dupManual(c.k)})).filter(x => x.m > 0);
   const tot = {pl:tNow - tIn, r:tIn ? (tNow - tIn) / tIn : 0};
   const col = v => v >= 0 ? 'var(--ok)' : 'var(--warn)';
   $('pl').innerHTML = (tIn > 0
@@ -1559,8 +1581,11 @@ function renderPL(sn) {
     rows.filter(r => r.ci.yen > 0).map(r =>
       `<div class="plrow"><div><div class="nm">${esc(r.c.sym)}</div></div>
         <div class="big" style="color:${col(r.pl)}">${esc(sign(r.pl))}</div>
-        <div class="sub num">元本 ${mny(r.ci.yen)}（${qty(r.ci.q, r.c.k === 'link' ? 2 : 6)} ${esc(r.c.sym)}）　平均 ${mny(r.avg)}／${esc(r.c.sym)}　今 ${mny(sn.px[r.c.k])}</div></div>`).join('') +
-    (off.length ? `<p class="warn">${esc(off.join('・'))} は、記録している枚数と実際の保有枚数がずれています。設定の Cost Basis に、記録を付ける前から持っていた分の金額と枚数を入れると正確になります。</p>` : '');
+        <div class="sub num">元本 ${mny(r.ci.yen)}　保有 ${qty(r.ci.q, r.c.k === 'link' ? 2 : 6)} ${esc(r.c.sym)}　平均 ${r.avg > 0 ? mny(r.avg) : '—'}／${esc(r.c.sym)}　今 ${mny(sn.px[r.c.k])}</div></div>`).join('') +
+    (tIn > 0 && gaps.more.length ? `<p class="warn">${esc(gaps.more.join('・'))} は、ウォレットの枚数が「買った」の記録より1割以上多いです。記録を付ける前から持っていた分があれば、設定の Cost Basis にその元本を入れると損益が正確になります。</p>` : '') +
+    (tIn > 0 && gaps.less.length ? `<p class="note">${esc(gaps.less.join('・'))} は、ウォレットの枚数が「買った」の記録より1割以上少ないです。まだ取引所に置いている分は数えていないので、ウォレットに移すと揃います。</p>` : '') +
+    (tIn > 0 && gaps.none.length ? `<p class="warn">${esc(gaps.none.join('・'))} は元本の記録がないので、合計の損益に評価額がそのまま入っています。設定の Cost Basis に入れてください。</p>` : '') +
+    dup.map(x => `<p class="warn">${esc(x.c.sym)} の手入力に ${esc(qty(x.m, x.c.k === 'link' ? 2 : 6))} ${esc(x.c.sym)} 入っています。以前の「手入力の枚数にも足す」で足した分なら、ウォレットに移したあと二重に数えています。設定の Manual Entry で 0 にしてください（取引所にまだ置いている分なら、そのままで大丈夫です）。</p>`).join('');
   $('buylist').innerHTML = S.buys.length
     ? S.buys.slice().reverse().slice(0, 40).map((b, i) => {
         const idx = S.buys.length - 1 - i;
@@ -1828,14 +1853,12 @@ function pxPos(sn) {
   const c = MAIN.find(x => x.cg === S.pcoin);
   if (c) {
     const q = sn.q[c.k]; if (!(q > 0)) return null;
-    const ci = costOf(c.k), now = sn.v[c.k];
-    return {sym:c.sym, q, v:now, cq:ci.q, avg:ci.q > 0 ? ci.yen / ci.q : 0,
-      pl:ci.yen > 0 ? now - ci.yen : null, plr:ci.yen > 0 ? (now - ci.yen) / ci.yen : 0,
-      off:ci.q > 0 && Math.abs(q - ci.q) > Math.max(q, ci.q) * 0.01};
+    const cv = costView(c.k, sn);
+    return {sym:c.sym, q, v:cv.now, avg:cv.avg, pl:cv.yen > 0 ? cv.pl : null, plr:cv.plr, gap:cv.gap === 'none' ? '' : cv.gap};
   }
   const o = (sn.others || []).find(x => x.id === S.pcoin);
   if (!o || !(o.q > 0)) return null;
-  return {sym:o.sym, q:o.q, v:o.v, avg:0, pl:null, off:false};
+  return {sym:o.sym, q:o.q, v:o.v, avg:0, pl:null, gap:''};
 }
 function renderPxMine(m, guided) {
   const box = $('pxMine');
@@ -1847,7 +1870,8 @@ function renderPxMine(m, guided) {
   if (m.avg > 0) out += row((guided ? '<i class="gl"></i>' : '') + '平均取得単価', mny(m.avg) + ' ／ ' + esc(m.sym));
   if (m.pl != null) out += row('損益',
     `<b style="font-weight:500;color:${col(m.pl)}">${esc(sign(m.pl))}　${m.pl >= 0 ? '+' : '−'}${(Math.abs(m.plr) * 100).toFixed(1)}%</b>`);
-  if (m.off) out += `<p class="note">記録している枚数（${esc(qty(m.cq, 6))}）と実際の保有枚数がずれているので、損益は目安です。設定の Cost Basis で直せます。</p>`;
+  if (m.gap === 'more') out += '<p class="note">ウォレットの枚数が「買った」の記録より多いので、記録前から持っていた分の元本が入っていないかもしれません。損益は目安です（設定の Cost Basis で直せます）。</p>';
+  else if (m.gap === 'less') out += '<p class="note">ウォレットの枚数が「買った」の記録より少なめです。取引所に残っている分は数えていません。</p>';
   box.innerHTML = out;
 }
 let pxDir = '';       /* 次に描くときの入り方。'in-r' 右から / 'in-l' 左から / 'in' その場で */
