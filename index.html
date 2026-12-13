@@ -126,6 +126,7 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
     <button class="total num" id="total" aria-label="円とドルを切り替える">—</button>
     <div class="sub hdelta" id="delta"></div>
     <div class="sub hfoot"><span class="num" id="totalUsd"></span><span id="updated">まだ取得していません</span></div>
+    <svg class="hspark" id="hspark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"></svg>
   </div>
   <div class="pills" id="pills"></div>
   <div class="chips" id="chips"></div>
@@ -252,9 +253,11 @@ html.pxscrub .pxtip{opacity:0}
 <section class="view" id="v-px">
   <div class="card">
     <button class="back" id="pxBack">← Assets</button>
-    <div class="pxhead"><h2 id="pxTitle">—</h2><div class="pxdots" id="pxDots" aria-hidden="true"></div></div>
-    <div class="pxbig num" id="pxBig">—</div>
-    <div class="pxch num" id="pxCh"></div>
+    <div class="pxcard" id="pxCard">
+      <div class="pxhead"><h2 id="pxTitle">—</h2><div class="pxdots" id="pxDots" aria-hidden="true"></div></div>
+      <div class="pxbig num" id="pxBig">—</div>
+      <div class="pxch num" id="pxCh"></div>
+    </div>
     <div class="pxfig" id="pxFig"><svg id="psvg" role="img" aria-label="価格のグラフ"></svg>
       <div class="pxcross" id="pxCross" hidden><i class="v"></i><i class="d"></i></div></div>
     <div class="pxhl" id="pxHl"></div>
@@ -455,7 +458,7 @@ textarea{min-height:96px;font-size:13px}
 <section class="view" id="v-set">
   <p class="slead">使うものだけ開いてください。閉じても、入れた中身は消えません。</p>
   <details class="grp" id="g-hold">
-    <summary><div><div class="gt">Holdings</div><div class="gh">ウォレットのアドレス・手で入れる枚数・その他のコイン</div></div><span class="gc" aria-hidden="true"></span></summary>
+    <summary><span class="gi gi-hold" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7.5h14.5a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H5.5A1.5 1.5 0 0 1 4 17.5z"/><path d="M4 7.5 15 4.5v3"/><path d="M16 13.2h1.5"/></svg></span><div><div class="gt">Holdings</div><div class="gh">ウォレットのアドレス・手で入れる枚数・その他のコイン</div></div><span class="gc" aria-hidden="true"></span></summary>
     <div class="gin">
       <section class="sub" id="wcard">
 
@@ -519,7 +522,7 @@ textarea{min-height:96px;font-size:13px}
     </div>
   </details>
   <details class="grp" id="g-plan">
-    <summary><div><div class="gt">Strategy</div><div class="gh">コインごとの目標の比率</div></div><span class="gc" aria-hidden="true"></span></summary>
+    <summary><span class="gi gi-plan" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="3.8"/><circle cx="12" cy="12" r=".9" fill="currentColor"/></svg></span><div><div class="gt">Strategy</div><div class="gh">コインごとの目標の比率</div></div><span class="gc" aria-hidden="true"></span></summary>
     <div class="gin">
       <section class="sub">
 
@@ -532,7 +535,7 @@ textarea{min-height:96px;font-size:13px}
     </div>
   </details>
   <details class="grp" id="g-look">
-    <summary><div><div class="gt">Appearance</div><div class="gh">通貨・並び順・自動更新・振動</div></div><span class="gc" aria-hidden="true"></span></summary>
+    <summary><span class="gi gi-look" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="7.5"/><path d="M12 4.5a7.5 7.5 0 0 1 0 15z" fill="currentColor"/></svg></span><div><div class="gt">Appearance</div><div class="gh">通貨・並び順・自動更新・振動</div></div><span class="gc" aria-hidden="true"></span></summary>
     <div class="gin">
       <section class="sub">
 
@@ -559,7 +562,7 @@ textarea{min-height:96px;font-size:13px}
     </div>
   </details>
   <details class="grp" id="g-data">
-    <summary><div><div class="gt">Data</div><div class="gh">バックアップと、開くときの暗証番号</div></div><span class="gc" aria-hidden="true"></span></summary>
+    <summary><span class="gi gi-data" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5 18.5 6v5c0 4.2-2.7 7.4-6.5 9.3C8.2 18.4 5.5 15.2 5.5 11V6z"/><path d="m9.2 12 2 2 3.6-3.8"/></svg></span><div><div class="gt">Data</div><div class="gh">バックアップと、開くときの暗証番号</div></div><span class="gc" aria-hidden="true"></span></summary>
     <div class="gin">
       <section class="sub">
 
@@ -736,7 +739,7 @@ h1,h2,h3{font-family:Inter,"Noto Sans JP",sans-serif}
 .hero .total{color:var(--hink);font-weight:650;font-size:clamp(36px,11vw,50px);letter-spacing:-.04em;margin-top:18px;line-height:1.05}
 .hero .sub{font-size:12.5px;margin-top:8px;gap:6px 12px}
 .hdelta:empty{display:none}
-.hdelta{align-self:flex-start;background:var(--hchipbg);border-radius:99px;padding:3px 11px;font-weight:500;box-shadow:inset 0 0 0 1px var(--hrim)}
+.hdelta{align-self:flex-start;background:var(--hchipbg);border-radius:14px;padding:3px 11px;font-weight:500;box-shadow:inset 0 0 0 1px var(--hrim)}
 .hfoot{margin-top:auto!important;padding-top:16px;justify-content:space-between;color:var(--hmute)}
 .hfoot:has(#totalUsd:empty){justify-content:flex-end}
 /* 期間の変化 */
@@ -845,6 +848,58 @@ input[type=date]::-webkit-calendar-picker-indicator{opacity:.55}
 .tabs nav::before{top:0;bottom:0;height:auto;border-radius:21px;background:var(--soft);background:color-mix(in srgb,var(--acc) 14%,transparent)}
 .ptr-i{border-color:var(--rim)}
 .lockt{font-weight:700}
+
+/* ----- 2026-12-13 さらに：カードに推移の線と光、コインの印はコインの色の玉、設定の分類にアイコン ----- */
+.hspark{position:absolute;left:0;right:0;bottom:0;width:100%;height:40%;z-index:-1;pointer-events:none;opacity:.5}
+.hspark:empty{display:none}
+/* カードの上をときどき光が横切る（動きを減らす設定では止まる） */
+.hcard::after,.pxcard::after{content:"";position:absolute;top:-10%;bottom:-10%;left:-55%;width:45%;z-index:-1;pointer-events:none;
+  background:linear-gradient(100deg,transparent,var(--hsheen),transparent);transform:skewX(-18deg);animation:glare 8s var(--ease) 1.5s infinite}
+@keyframes glare{0%{transform:translateX(0) skewX(-18deg)}18%,100%{transform:translateX(420%) skewX(-18deg)}}
+/* チャート画面の上も、そのコインの色のカードにする */
+.pxcard{--g1:var(--acc);position:relative;overflow:hidden;isolation:isolate;border-radius:24px;padding:18px 20px 16px;margin-top:12px;
+  color:var(--hink);--ink:var(--hink);--mute:var(--hmute);--faint:var(--hmute);--ok:var(--hok);--warn:var(--hwarn);
+  background:var(--hbase);
+  background:radial-gradient(110% 140% at 0% 0%,color-mix(in srgb,var(--g1) 90%,transparent),transparent 68%),
+    radial-gradient(90% 120% at 110% 120%,color-mix(in srgb,var(--g1) 55%,transparent),transparent 62%),
+    color-mix(in srgb,var(--g1) 18%,var(--hbase));
+  box-shadow:inset 0 0 0 1px var(--hrim),0 22px 40px -26px color-mix(in srgb,var(--g1) 80%,transparent);transition:background .5s var(--ease)}
+.pxcard::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(118deg,var(--hsheen),transparent 36%)}
+.pxcard #pxTitle{color:var(--hink)}
+.pxcard .pxbig{margin-top:6px}
+.pxcard .pxch{display:inline-block;margin-top:10px;background:var(--hchipbg);border-radius:99px;padding:3px 11px;box-shadow:inset 0 0 0 1px var(--hrim)}
+.pxcard .pxch:empty{display:none}
+.pxdots i{background:var(--hmute)}
+.pxdots i.on{background:var(--hink)}
+/* コインの印：コインの色の玉に白い文字 */
+.coin{color:var(--hink);background:var(--c);
+  background:radial-gradient(120% 120% at 25% 15%,color-mix(in srgb,var(--c) 55%,var(--hink)),var(--c) 55%,color-mix(in srgb,var(--c) 70%,var(--hbase)));
+  box-shadow:inset 0 1px 0 var(--hsheen),0 6px 14px -8px var(--c)}
+/* 行のバーは淡い色から濃い色へ */
+.bar{height:6px;background:var(--soft)}
+.bar i{background:var(--c);background:linear-gradient(90deg,color-mix(in srgb,var(--c) 35%,transparent),var(--c))}
+/* 期間のタイル：上がっていれば緑、下がっていれば赤の淡い下地 */
+.pills .pill.up{background:color-mix(in srgb,var(--ok) 11%,var(--panel));border-color:color-mix(in srgb,var(--ok) 18%,var(--rim))}
+.pills .pill.dn{background:color-mix(in srgb,var(--warn) 10%,var(--panel));border-color:color-mix(in srgb,var(--warn) 16%,var(--rim))}
+/* お知らせの左にアクセント色の印 */
+.notice{position:relative;padding-left:54px}
+.notice::before{content:"i";position:absolute;left:15px;top:14px;width:26px;height:26px;border-radius:9px;display:grid;place-items:center;
+  font:700 14px/1 Inter,sans-serif;color:var(--onacc);background:var(--acc);background:linear-gradient(135deg,var(--acc),var(--acc2));box-shadow:0 6px 14px -8px var(--acc)}
+.notice .step{margin-left:0}
+/* Stake の「1年で増える見込み」はアクセント色の札 */
+.skyr{background:var(--acc);background:linear-gradient(120deg,var(--acc),var(--acc2));color:var(--hmute);border-radius:20px;padding:16px 18px;box-shadow:0 14px 28px -18px var(--acc);font-size:12.5px}
+.skyr b{color:var(--hink);font:700 22px Inter,sans-serif;letter-spacing:-.02em}
+/* 設定の分類：色の付いたアイコンの札 */
+.grp>summary{grid-template-columns:auto minmax(0,1fr) auto}
+.gi{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;color:var(--hink);box-shadow:inset 0 1px 0 var(--hsheen),0 8px 16px -10px var(--deep)}
+.gi svg{width:20px;height:20px}
+.gi-hold{background:linear-gradient(140deg,var(--acc2),var(--sol))}
+.gi-plan{background:linear-gradient(140deg,var(--acc),var(--x2))}
+.gi-look{background:linear-gradient(140deg,var(--btc),var(--trx))}
+.gi-data{background:linear-gradient(140deg,var(--sol),var(--x1))}
+/* カードの見出しの頭に、アクセント色の短い線 */
+.card>h2,.card>.chd>h2{display:flex;align-items:center;gap:10px}
+.card>h2::before,.card>.chd>h2::before{content:"";width:4px;height:18px;border-radius:4px;background:linear-gradient(180deg,var(--acc),var(--acc2))}
 </style>
 <div class="tabs"><nav>
   <button class="on" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>Assets</button>
@@ -1496,7 +1551,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-13g';
+const BUILD = '2026-12-13h';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1960,7 +2015,7 @@ function renderHome(sn) {
     return `<div class="row" data-row="${esc(x.k)}" data-sym="${esc(x.sym)}" role="button" tabindex="0" aria-expanded="${op}" aria-label="${esc(x.sym)}の内訳を${op ? '閉じる' : '開く'}">${coinTok(x.sym, x.col)}
       <div><div class="nm">${esc(x.sym)}<span class="chev" aria-hidden="true">▼</span></div><div class="q num">${esc(qty(x.q, x.d))} ${esc(x.sym)} · ${mny(x.v)}</div></div>
       <div class="r"><div class="pct">${has ? pct(x.r) : '—'}</div>${sub2 ? `<div class="gap num">${esc(sub2)}</div>` : ''}</div>
-      <div class="bar"><i style="width:${Math.min(100, x.r * 100)}%;background:${x.col}"></i>${x.t > 0 ? `<b style="left:calc(${Math.min(100, x.t)}% - 1px)"></b>` : ''}</div>
+      <div class="bar"><i style="width:${Math.min(100, x.r * 100)}%;--c:${x.col}"></i>${x.t > 0 ? `<b style="left:calc(${Math.min(100, x.t)}% - 1px)"></b>` : ''}</div>
       <div class="dwrap${op ? ' open' : ''}"${op ? '' : ' inert'}><div class="din">${detail(x.k, sn)}</div></div></div>`;
   }).join('');
   /* 目標との差は、脇役として下に小さくまとめる。目標は決めなくてもよい */
@@ -2045,9 +2100,11 @@ function lineChart(svg, series, opt) {
       xs.forEach((x, i) => { const px = X(i); if (i === n - 1 || (px - lx >= gap && X(n - 1) - px >= gap * .6)) { s += lab(x, i); lx = px; } });
     } else xs.forEach((x, i) => { if ((i % step === 0 && n - 1 - i >= step * .6) || i === n - 1) s += lab(x, i); });
     (opt.guides || []).forEach(g => s += `<line x1="${pl}" x2="${W - pr}" y1="${Y(g.v)}" y2="${Y(g.v)}" stroke="${g.c}" stroke-dasharray="3 4" opacity=".7"/>`);
-    series.forEach(sr => {
+    series.forEach((sr, si) => {
       const d = sr.y.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
-      if (sr.fill) s += `<path d="${d} L${X(n - 1)} ${Y(lo)} L${X(0)} ${Y(lo)}Z" fill="${sr.c}" opacity=".08"/>`;
+      /* 塗りは上から下へ薄れていくグラデ。id は svg ごとに分ける（同じページに複数あるため） */
+      const gid = (svg.id || 'lc') + '-f' + si;
+      if (sr.fill) s += `<defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${sr.c};stop-opacity:.26"/><stop offset="1" style="stop-color:${sr.c};stop-opacity:0"/></linearGradient></defs><path d="${d} L${X(n - 1)} ${Y(lo)} L${X(0)} ${Y(lo)}Z" fill="url(#${gid})"/>`;
       s += `<path d="${d}" fill="none" stroke="${sr.c}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`;
       if (n <= 24) sr.y.forEach((v, i) => s += `<circle cx="${X(i)}" cy="${Y(v)}" r="3" fill="var(--bg)" stroke="${sr.c}" stroke-width="1.6"/>`);
     });
@@ -2195,7 +2252,7 @@ function renderHist() {
   } else if (S.hmode === 'stack') {
     stackChart(svg, H, K);
   } else {
-    lineChart(svg, [{y:H.map(h => h.total), c:'var(--ink)', fill:true}], {x:xs, fy:man});
+    lineChart(svg, [{y:H.map(h => h.total), c:'var(--acc)', fill:true}], {x:xs, fy:man});
   }
   /* 一覧は新しい3日分だけ。残りは「すべて見る」で開く。コインごとの割合は、行をタップしたときだけ出す */
   const R = H.slice().reverse(), nShow = hAll ? Math.min(R.length, 60) : Math.min(R.length, 3);
@@ -2315,6 +2372,7 @@ function renderPrice() {
   const me = list.find(c => c.id === S.pcoin) || list[0];
   const P = C.prices || {}, now0 = (P[S.pcoin] && P[S.pcoin].jpy) || 0, ch24 = P[S.pcoin] && P[S.pcoin].jpy_24h_change;
   $('pxTitle').textContent = me.sym;
+  $('pxCard').style.setProperty('--g1', me.col || 'var(--acc)');
   $('pxBig').textContent = now0 ? upx(now0) : '—';
   const h24 = typeof ch24 === 'number' && isFinite(ch24);
   $('pxCh').textContent = h24 ? '24時間で ' + (ch24 >= 0 ? '+' : '−') + Math.abs(ch24).toFixed(1) + '%' : '';
@@ -2343,7 +2401,7 @@ function renderPrice() {
       ? t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
       : t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); };
     const ys = p.map(x => x.v), hiV = Math.max(...ys), loV = Math.min(...ys);
-    lineChart(svg, [{y:ys, c:'var(--ink)', fill:true}], {x:p.map(x => lab(x.t)), t:p.map(x => x.t), fy:v => v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : Math.round(v).toLocaleString('ja-JP')});
+    lineChart(svg, [{y:ys, c:me.col || 'var(--ink)', fill:true}], {x:p.map(x => lab(x.t)), t:p.map(x => x.t), fy:v => v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : Math.round(v).toLocaleString('ja-JP')});
     $('pxHl').innerHTML = `<span>高値 ${esc(upx(hiV))}</span><span>安値 ${esc(upx(loV))}</span>`;
     fig.classList.remove('load');
     if (pxDrawn !== key) { kick([svg], dir || 'in'); pxDrawn = key; }
@@ -2705,11 +2763,21 @@ function setTotal(v) {
 const updLabel = () => !C.t.prices ? 'まだ取得していません'
   : status['価格'] === 'ng' ? '価格は ' + fmtTime(C.t.prices) + ' 時点・いまは取れませんでした'
   : agoW(C.t.prices, '更新') + (C.t.pxSrc === 'cb' ? '（Coinbaseから）' : '');
+function sparkSvg(v) {
+  const lo = Math.min(...v), hi = Math.max(...v), n = v.length, r = hi - lo || 1;
+  const pts = v.map((x, i) => (i / (n - 1) * 100).toFixed(2) + ' ' + (6 + (1 - (x - lo) / r) * 30).toFixed(2));
+  const d = 'M' + pts.join(' L');
+  return `<defs><linearGradient id="hsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--hink);stop-opacity:.32"/><stop offset="1" style="stop-color:var(--hink);stop-opacity:0"/></linearGradient></defs>` +
+    `<path d="${d} L100 40 L0 40Z" fill="url(#hsg)"/><path d="${d}" fill="none" stroke="var(--hink)" stroke-opacity=".75" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>`;
+}
 function renderTop(sn) {
   setTotal(sn.total);
   /* カードの色は、持っている額の大きいコイン3つの色を混ぜる */
   const gl = coinList(sn).filter(x => x.v > 0).sort((a, b) => b.v - a.v), gd = ['var(--eth)', 'var(--link)', 'var(--sol)'];
   [0, 1, 2].forEach(i => $('hcard').style.setProperty('--g' + (i + 1), gl[i] ? gl[i].col : gd[i]));
+  /* カードの下に、直近30日の総資産の形を薄く敷く。金額を伏せているときは出さない */
+  const hp = S.hide ? [] : S.history.slice(-30).map(h => h.total).concat(sn.total ? [sn.total] : []);
+  $('hspark').innerHTML = hp.length > 2 ? sparkSvg(hp) : '';
   $('eye').setAttribute('aria-label', S.hide ? '金額を表示する' : '金額を隠す');
   $('eye').style.color = S.hide ? 'var(--ink)' : '';
   $('totalUsd').textContent = S.hide ? '' : (S.cur === 'usd' ? (sn.total ? '≈ ' + yen(sn.total) : '') : (sn.usdTotal ? '≈ ' + usd(sn.usdTotal) : ''));
@@ -2720,7 +2788,7 @@ function renderTop(sn) {
     ? `<span class="num" style="color:${ch.diff >= 0 ? 'var(--ok)' : 'var(--warn)'}">${esc(sign(ch.diff))}（${ch.diff >= 0 ? '+' : '−'}${(Math.abs(ch.pct) * 100).toFixed(2)}%）</span><span>${esc(dayLabel(ch.from))} から</span>`
     : (sn.total ? '<span>あすから前日比が出ます</span>' : '');
   $('pills').innerHTML = periods(sn).map(p =>
-    `<span class="pill"><i>${esc(p.lab)}</i><b style="color:${p.pct >= 0 ? 'var(--ok)' : 'var(--warn)'}">${p.pct >= 0 ? '+' : '−'}${(Math.abs(p.pct) * 100).toFixed(1)}%</b></span>`).join('');
+    `<span class="pill ${p.pct >= 0 ? 'up' : 'dn'}"><i>${esc(p.lab)}</i><b style="color:${p.pct >= 0 ? 'var(--ok)' : 'var(--warn)'}">${p.pct >= 0 ? '+' : '−'}${(Math.abs(p.pct) * 100).toFixed(1)}%</b></span>`).join('');
   /* 全部取れているときは何も出さない（「◯分前に更新」で足りる）。取れなかったものだけ赤で出し、タップでそれだけ取り直す */
   $('chips').innerHTML = Object.keys(status).filter(k => status[k] === 'ng')
     .map(k => `<button class="chip ${status[k]}" data-job="${esc(k)}" title="${status[k] === 'ng' ? 'タップでもう一度取得' : 'タップで取り直す'}">${esc(k)}${status[k] === 'ng' ? ' ↻' : ''}</button>`).join('');
