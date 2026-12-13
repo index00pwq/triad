@@ -174,7 +174,8 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
 .det .dl{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
 .det .n{font-size:14px}
 .det .dq{font-size:12px;color:var(--mute);margin-top:2px}
-.det .v{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap}
+.det .v{font-size:15px;font-variant-numeric:tabular-nums;white-space:nowrap;flex-shrink:0;padding-right:1px}
+.det .dl>div:first-child{min-width:0}
 .det .tot{border-top:1px solid var(--line);padding-top:10px;font-weight:500}
 .row:first-child{border-top:0}
 .dot{width:10px;height:10px;border-radius:50%}
@@ -1765,7 +1766,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-14b';
+const BUILD = '2026-12-14c';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -2176,9 +2177,10 @@ function renderRing(sn) {
 function oLines(o) {
   const lines = [];
   const d = o.q >= 1000 ? 2 : 6;
-  /* TRX・SOLは自動取得した中にステーク中の分が混ざっているので分けて見せる */
-  /* SOLも同じ。自動で見つけたステーク用アカウントの分 */
-  const sk = (o.sym === 'TRX' || o.sym === 'SOL') && C.bal.staked ? +C.bal.staked[o.sym] || 0 : 0;
+  /* 自動で取った枚数にステーク中の分が混ざっているコインは、分けて見せる。
+     TRX（凍結分）・SOL（ステーク用アカウント）と、自分で足したステークできるチェーン（NEAR・ATOM。CHAINS の stake:true）。
+     以前は TRX と SOL だけを決め打ちしていて、NEAR のステーク分がウォレットの分に紛れて出ていなかった（2026-12-14） */
+  const sk = stakedOf(o);
   const frz = sk > 0 ? Math.min(sk, o.autoQ) : 0;
   if (o.autoQ - frz > 0) lines.push({n:o.sym + '（ウォレット）', q:o.autoQ - frz, u:o.sym, v:(o.autoQ - frz) * o.p, d});
   if (frz > 0) lines.push({n:o.sym + '（ステーキング中）', q:frz, u:o.sym, v:frz * o.p, d});
@@ -2382,6 +2384,12 @@ let stkItems = [];
 /* ステーク中のSOL。アドレスから自動で取れていればそれを使い、手入力は使わない（二重に数えないため） */
 const solAuto = () => (C.bal.staked && C.bal.staked.SOL) || 0;
 /* 自分で足したコインのうち、ステークを数えられるチェーン（NEAR・ATOM）で、アドレスが入っているもの */
+/* そのコインの自動で取れたステーク中の枚数。ステークを数えないコインは 0 */
+function stakedOf(o) {
+  const st = C.bal && C.bal.staked; if (!st || !o.hasAuto) return 0;
+  const can = o.sym === 'TRX' || o.sym === 'SOL' || (o.custom && CHAINS[o.chain] && CHAINS[o.chain].stake);
+  return can ? +st[o.sym] || 0 : 0;
+}
 const stkChains = () => S.others.filter(o => o.custom && CHAINS[o.chain] && CHAINS[o.chain].stake && isAuto(o));
 /* ETH も同じ。Trust Nodes（Kiln）の持分から取れていれば手入力は使わない */
 const ethAuto = () => (C.bal.staked && C.bal.staked.ETH) || 0;
@@ -2423,7 +2431,7 @@ function renderStake(sn) {
         ${coinTok(it.sym, it.col || SCOL[it.k])}
         <div class="nm">${esc(it.sym)}<span class="chev" aria-hidden="true">▼</span></div>
         <div class="apr2">${apr ? apr.toFixed(2) : '—'}<small>%</small></div>
-        <div class="q num">${it.amt ? esc(qty(it.amt, it.dq)) + ' ' + esc(it.unit) : hold(it) > 0 ? '保有 ' + esc(qty(hold(it), it.dq)) + ' ' + esc(it.unit) + '・ステーク中の分なし' : '枚数なし'}${gain ? '　1年で +' + esc(qty(gain, it.dq)) + ' ' + esc(it.earn) : ''}</div>
+        <div class="q num">${it.amt ? esc(qty(it.amt, it.dq)) + ' ' + esc(it.unit) + (it.px > 0 ? '（' + mny(it.amt * it.px) + '）' : '') : hold(it) > 0 ? '保有 ' + esc(qty(hold(it), it.dq)) + ' ' + esc(it.unit) + '・ステーク中の分なし' : '枚数なし'}${gain ? '　1年で +' + esc(qty(gain, it.dq)) + ' ' + esc(it.earn) : ''}</div>
         <div class="y">${gain && it.px ? '+' + mny(gain * it.px) : ''}</div>
       </div>
       <div class="skd${op ? ' open' : ''}" id="skd-${it.k}"${op ? '' : ' inert'}><div class="skin">
