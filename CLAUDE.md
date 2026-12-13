@@ -184,7 +184,7 @@ t        各取得の最終時刻。t.last は「試した」時刻、t.prices �
 | 用途 | エンドポイント |
 |---|---|
 | 価格（全銘柄・JPY/USD＋24h変化率） | `api.coingecko.com/api/v3/simple/price`（`include_24hr_change=true` 付き。`jpy_24h_change` が返る。20秒ごとに変わる `_` を付ける） |
-| 価格の予備1（CoinGecko が取れないとき） | `api.coinbase.com/v2/exchange-rates?currency=JPY`（`1 / rates[記号]` が円の価格。BTC・ETH・LINK・SOL・AAVE・LTC・UNI・AVAX と USD。**TRX・NAORIS は無い**。24h変化率も無い） |
+| 価格の予備1（CoinGecko が取れないとき） | `api.coinbase.com/v2/exchange-rates?currency=JPY`（`1 / rates[記号]` が円の価格。BTC・ETH・LINK・SOL・AAVE・LTC・UNI・AVAX と USD。**TRX・NAORIS は無い**。24h変化率も無いので、そこだけ CoinPaprika から足す） |
 | 価格の予備2（Coinbase に無いコイン） | `api.coinpaprika.com/v1/tickers/{id}?quotes=JPY,USD`（円建て・24h変化率あり。id は `PP` の表、無いコインは `/v1/search` で記号から探して `C.ppid` に覚える。無料は月2万回） |
 | 価格の予備3 | `api.gateio.ws/api/v4/spot/tickers?currency_pair={記号}_USDT`（`last`・`change_percentage`。ドル建て） |
 | 価格の予備4 | `api.bitget.com/api/v2/spot/market/tickers?symbol={記号}USDT`（`lastPr`・`change24h` は比率なので×100。ドル建て） |
@@ -224,7 +224,7 @@ t        各取得の最終時刻。t.last は「試した」時刻、t.prices �
   - 同じアドレスで一度見つけた持分トークンは、一覧から消えても残して数える（Blockscout の一覧が一時的に欠けても見失わないため。全部引き出していれば 0 が返る）。アドレスを変えたら、前のアドレスのステーク分は消す
   - Trust Nodes が本当に Native20 なのかは、実際のウォレットで確かめていない（Coinbase Wallet 用の Native20 で動作確認した）。見つからなければ今までどおり手入力欄を使う
 - **TRX・NAORIS の価格がいつも取れていなかった**（2026-12-14 ユーザーの指摘）。CoinGecko が回数制限で休むと予備の Coinbase に切り替わるが、Coinbase に TRX・NAORIS が無かったため。ユーザーが選んだ **CoinPaprika → Gate.io → Bitget** を予備に足した（`ALT` / `altFill()` / `fetchPricesAlt()`）。どれもキー不要・ブラウザから直接取れることを確かめてある
-  - 価格の順番：CoinGecko →（休み中・失敗なら）Coinbase → 足りないコインだけ CoinPaprika → Gate.io → Bitget。CoinGecko が答えても抜けているコインがあれば、そこだけ予備で埋める。どこから取ったかは `C.pxFrom`（Diagnostics の `alt=`）。上の更新時刻には「（予備の取得先から）」と出る
+  - 価格の順番：CoinGecko →（休み中・失敗なら）Coinbase → 足りないコインだけ CoinPaprika → Gate.io → Bitget。Coinbase から取ったコインの24h変化率は CoinPaprika から足す（ユーザーの希望。取れなければ —）。CoinGecko が答えても抜けているコインがあれば、そこだけ予備で埋める。どこから取ったかは `C.pxFrom`（Diagnostics の `alt=`）。上の更新時刻には「（予備の取得先から）」と出る
   - Gate.io・Bitget は記号（`exSym()`）で引くので、同じ記号の別のコインを拾うおそれがある。**前回の値と5倍以上違えば使わない**（`pxSane()`）
   - 見送ったもの：CryptoCompare・MEXC・KuCoin（ブラウザから CORS で断られる）、Binance・OKX・Bybit・HTX・Kraken・bitbank（NAORIS が無い）
 - **チャートは CoinGecko → だめなら Coinbase のローソク足**（`cbCandles()`）**→ Gate.io → Bitget**（`exCandles()`）。休み中（`cgHold`）なら最初から予備。報酬の円換算に使う日ごとの価格（`fetchDailyPx()`）も同じ順ドル建てなので今の為替（`usdJpy()`）で円に直していて、過去の為替の動きは入らない。画面の注記にもそう出す

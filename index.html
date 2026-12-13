@@ -1374,7 +1374,9 @@ const ALT = [
   ['pp', async id => {
     const j = await getJSON('https://api.coinpaprika.com/v1/tickers/' + encodeURIComponent(await ppId(id)) + '?quotes=JPY,USD');
     const J = j && j.quotes && j.quotes.JPY, U = j && j.quotes && j.quotes.USD;
-    return J && {jpy:num(J.price), usd:U ? num(U.price) : 0, jpy_24h_change:num(J.percent_change_24h), usd_24h_change:U ? num(U.percent_change_24h) : 0};
+    const chg = J && J.percent_change_24h != null && isFinite(J.percent_change_24h);
+    return J && {jpy:num(J.price), usd:U ? num(U.price) : 0, chg,
+      jpy_24h_change:chg ? num(J.percent_change_24h) : undefined, usd_24h_change:U && U.percent_change_24h != null ? num(U.percent_change_24h) : undefined};
   }],
   ['gt', async (id, fx) => {
     const t = exSym(id); if (!t || !(fx > 0)) throw new Error('sym');
@@ -1401,7 +1403,7 @@ async function altFill(P, ids, got, from) {
   if (!(fx > 0)) { try { fx = await usdJpy(); } catch (e) {} }
   await Promise.all(ids.map(async id => {
     for (const [k, f] of ALT) {
-      try { const r = await f(id, fx); if (r && pxSane(id, r.jpy)) { P[id] = r; got.add(id); from[id] = k; return; } } catch (e) {}
+      try { const r = await f(id, fx); if (r && pxSane(id, r.jpy)) { delete r.chg; P[id] = r; got.add(id); from[id] = k; return; } } catch (e) {}
     }
   }));
 }
@@ -1414,12 +1416,19 @@ async function fetchPricesAlt(ids) {
     if (R) Object.keys(CB).forEach(id => {
       const r = num(R[CB[id]]); if (!(r > 0) || !pxSane(id, 1 / r)) return;
       const jpy = 1 / r;
-      /* Coinbase には24時間の変化率が無いので、前回の値を残さず消す（古い変化率を今のものに見せない） */
+      /* Coinbase には24時間の変化率が無いので、前回の値を残さず消す（古い変化率を今のものに見せない）。あとで CoinPaprika から足す */
       P[id] = {jpy, usd:usdPerJpy > 0 ? jpy * usdPerJpy : ((P[id] && P[id].usd) || 0)};
       got.add(id); from[id] = 'cb';
     });
   } catch (e) {}
   await altFill(P, ids.filter(id => !got.has(id)), got, from);
+  /* Coinbase には24時間の変化率が無いので、そこだけ CoinPaprika から足す（2026-12-14 ユーザーの希望）。取れなければ — のまま */
+  await Promise.all(ids.filter(id => from[id] === 'cb').map(async id => {
+    try {
+      const r = await ALT[0][1](id);
+      if (r && r.chg) { P[id].jpy_24h_change = r.jpy_24h_change; P[id].usd_24h_change = r.usd_24h_change; }
+    } catch (e) {}
+  }));
   if (!got.size) throw new Error('alt');
   const used = [...new Set(Object.values(from))];
   C.prices = P; C.t.prices = Date.now(); C.t.pxSrc = used.length === 1 && used[0] === 'cb' ? 'cb' : 'alt'; C.pxFrom = from;
@@ -1756,7 +1765,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-14a';
+const BUILD = '2026-12-14b';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
