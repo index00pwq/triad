@@ -122,12 +122,22 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
   </div>
 </header>
 <section class="hero">
-  <div class="hcard" id="hcard">
+  <div class="hflip" id="hflip">
+  <div class="hcard hfront" id="hcard">
     <div class="hlab"><span class="lab">Total Assets</span><span class="hchip" aria-hidden="true"></span></div>
-    <button class="total num" id="total" aria-label="円とドルを切り替える">—</button>
+    <button class="total num" id="total" aria-label="カードを裏返して、総資産の推移を見る">—</button>
     <div class="sub hdelta" id="delta"></div>
-    <div class="sub hfoot"><span class="num" id="totalUsd"></span><span id="updated">まだ取得していません</span></div>
+    <div class="sub hfoot"><span class="num hcur" id="totalUsd" title="タップで円とドルを切り替え"></span><span id="updated">まだ取得していません</span></div>
     <svg class="hspark" id="hspark" viewBox="0 0 100 40" preserveAspectRatio="none" aria-hidden="true"></svg>
+    <span class="hflipi" aria-hidden="true">↻</span>
+  </div>
+  <div class="hcard hback" id="hback" inert>
+    <div class="hlab"><span class="lab" id="hbLab">History</span><button class="hbflip" aria-label="表に戻す">↺</button></div>
+    <div class="hbv num" id="hbVal">—</div>
+    <div class="hbs num" id="hbSub"></div>
+    <div class="hbfig" id="hbFig"><svg id="hbsvg" role="img" aria-label="総資産の推移"></svg><i class="hbx" id="hbX" hidden></i><i class="hbdot" id="hbDot" hidden></i></div>
+    <div class="hbseg" id="hbSeg"><button data-hbd="7">1W</button><button data-hbd="30">1M</button><button data-hbd="90">3M</button><button data-hbd="365">1Y</button><button data-hbd="0">ALL</button></div>
+  </div>
   </div>
   <div class="pills" id="pills"></div>
   <div class="chips" id="chips"></div>
@@ -723,7 +733,8 @@ h1,h2,h3{font-family:Inter,"Noto Sans JP",sans-serif}
 .iconbtn:active{border-color:var(--rim)}
 /* 総資産のカード */
 .hero{padding:10px 0 4px}
-.hcard{--g1:var(--eth);--g2:var(--link);--g3:var(--sol);
+.hflip{--g1:var(--eth);--g2:var(--link);--g3:var(--sol)}
+.hcard{
   position:relative;overflow:hidden;isolation:isolate;border-radius:28px;padding:20px 22px 18px;min-height:206px;display:flex;flex-direction:column;
   color:var(--hink);--ink:var(--hink);--mute:var(--hmute);--faint:var(--hmute);--ok:var(--hok);--warn:var(--hwarn);
   background:var(--hbase);
@@ -995,6 +1006,28 @@ html[data-theme=light] .logo circle{mix-blend-mode:multiply}
 /* 総額を押すと、カードごと少し沈む */
 .hcard{transition:transform .34s var(--ease),background .6s var(--ease)}
 .hero .total:active{transform:none}
+
+/* ----- 総資産のカードを裏返す（表：今の総資産／裏：推移のグラフ）。Assets 以外ではカードを出さない ----- */
+html:not([data-view=home]) .hero .hflip,html:not([data-view=home]) .hero .pills,html:not([data-view=home]) #notice{display:none}
+.hflip{display:grid;perspective:1400px}
+.hflip>.hcard{grid-area:1/1;-webkit-backface-visibility:hidden;backface-visibility:hidden;cursor:pointer;
+  transition:transform .7s cubic-bezier(.3,.9,.25,1),background .6s var(--ease);--line:var(--hrim);--bg:var(--hbase)}
+.hback{transform:rotateY(180deg);--mute:var(--hmute)}
+.hflip.flip>.hfront{transform:rotateY(-180deg)}
+.hflip.flip>.hback{transform:rotateY(0)}
+.hflipi{position:absolute;right:64px;top:22px;font:600 13px/1 Inter,sans-serif;color:var(--hmute);opacity:.7;pointer-events:none}
+.hcur{cursor:pointer;text-decoration:underline dotted var(--hmute);text-underline-offset:3px}
+.hbflip{border:0;background:var(--hchipbg);color:var(--hink);width:30px;height:30px;border-radius:50%;font:600 15px/1 Inter,sans-serif;cursor:pointer;box-shadow:inset 0 0 0 1px var(--hrim)}
+.hbv{font:700 30px/1.1 Inter,sans-serif;letter-spacing:-.035em;margin-top:8px;color:var(--hink)}
+.hbs{font-size:12px;color:var(--hmute);margin-top:4px;min-height:1.4em}
+.hbfig{position:relative;height:122px;margin:6px -6px 0 -10px;touch-action:pan-y;cursor:crosshair}
+.hbfig svg{width:100%;height:100%;display:block;overflow:visible}
+.hbx{position:absolute;width:1px;background:var(--hink);opacity:.6;pointer-events:none}
+.hbdot{position:absolute;width:11px;height:11px;margin:-5.5px 0 0 -5.5px;border-radius:50%;background:var(--hink);box-shadow:0 0 0 4px var(--hchipbg);pointer-events:none}
+.hbx[hidden],.hbdot[hidden]{display:none}
+.hbseg{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin-top:8px;background:var(--hchipbg);border-radius:12px;padding:3px;box-shadow:inset 0 0 0 1px var(--hrim)}
+.hbseg button{min-height:30px;border:0;border-radius:9px;background:none;color:var(--hmute);font:600 11px Inter,sans-serif;letter-spacing:.06em;cursor:pointer}
+.hbseg button.on{background:var(--hink);color:var(--hbase)}
 </style>
 <style>
 /* :has が効かない端末でほかを巻き込まないよう別に書く */
@@ -1142,6 +1175,7 @@ const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
   bkAt:0,                /* 最後にバックアップした時刻 */
   bkNag:true, bkSnooze:0, /* バックアップの催促を出すか / 「あとで」を押した時刻 */
   a2hsOff:false,         /* 「ホーム画面に追加」のお知らせを閉じたか */
+  hbd:30,                /* 総資産のカードの裏に出す推移の期間（日）。0 は全部 */
   lock:null};            /* 画面ロック {salt, hash, wa:資格情報ID} */
 
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ? Object.assign(structuredClone(d), v) : structuredClone(d); } catch(e) { return structuredClone(d); } };
@@ -1272,6 +1306,7 @@ function migrate() {
   S.pxTip = S.pxTip === true;
   /* 期間を 日/週/月/3ヶ月/6ヶ月/年 に作り直した。古い値（365はそのまま）は月に寄せる */
   if (![1, 7, 30, 90, 180, 365].includes(+S.pdays)) S.pdays = 30;
+  if (![7, 30, 90, 365, 0].includes(+S.hbd)) S.hbd = 30; S.hbd = +S.hbd;
   /* チャート画面はタブではないので覚えない。開き直したら Assets から */
   if (!['home', 'plan', 'stake', 'hist', 'set'].includes(S.view)) S.view = 'home';
   S.bkAt = +S.bkAt || 0;
@@ -1650,7 +1685,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-13j';
+const BUILD = '2026-12-13k';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -2839,7 +2874,7 @@ let shownTotal = null, rollRaf = 0;
 function fitTotal() {
   /* ボタンは中身の幅に広がるので、親（カード）の中身の幅と比べる */
   const el = $('total'), pe = el.parentElement, cs = getComputedStyle(pe), w = pe.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); el.style.fontSize = '';
-  if (w && el.scrollWidth > w) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * w / el.scrollWidth * 0.97).toFixed(1) + 'px';
+  if (w > 0 && el.scrollWidth > w) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * w / el.scrollWidth * 0.97).toFixed(1) + 'px';
 }
 addEventListener('resize', () => fitTotal());
 function setTotal(v) {
@@ -2870,14 +2905,70 @@ function sparkSvg(v) {
   return `<defs><linearGradient id="hsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--hink);stop-opacity:.32"/><stop offset="1" style="stop-color:var(--hink);stop-opacity:0"/></linearGradient></defs>` +
     `<path d="${d} L100 40 L0 40Z" fill="url(#hsg)"/><path d="${d}" fill="none" stroke="var(--hink)" stroke-opacity=".75" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round"/>`;
 }
+/* ---------- 総資産のカードの裏：推移のグラフ ----------
+   カードをタップすると裏返る。裏は記録（S.history）の総資産を、選んだ期間（S.hbd 日。0 は全部）で線にする。
+   グラフに触れる・なぞると、その日の日付と総資産が上の大きな数字に出る（離しても残る。期間を変える・表に戻すと消える） */
+let hbOn = false, hbSel = -1, hbPts = [];
+const WD = ['日', '月', '火', '水', '木', '金', '土'];
+function flipCard(on) {
+  hbOn = on; hbSel = -1;
+  $('hflip').classList.toggle('flip', on);
+  $('hcard').inert = on; $('hback').inert = !on;
+  if (on) renderBack();
+}
+function hbHead() {
+  const n = hbPts.length, last = hbPts[n - 1], first = hbPts[0];
+  const lab = {7:'1週間', 30:'1ヶ月', 90:'3ヶ月', 365:'1年', 0:'全期間'}[S.hbd] || '';
+  if (hbSel >= 0 && hbPts[hbSel]) {
+    const p = hbPts[hbSel], dt = new Date(p.d + 'T00:00:00'), pv = hbPts[hbSel - 1];
+    $('hbLab').textContent = p.d.replace(/-/g, '/') + '（' + WD[dt.getDay()] + '）';
+    $('hbVal').textContent = mny(p.total);
+    $('hbSub').textContent = pv ? '前の記録から ' + sign(p.total - pv.total) : 'この期間の最初の記録';
+  } else {
+    $('hbLab').textContent = 'History · ' + lab;
+    $('hbVal').textContent = n ? mny(last.total) : '—';
+    $('hbSub').textContent = n > 1 ? lab + 'で ' + sign(last.total - first.total) + (first.total ? '（' + (last.total >= first.total ? '+' : '−') + Math.abs((last.total - first.total) / first.total * 100).toFixed(1) + '%）' : '') : '';
+  }
+}
+function renderBack() {
+  const svg = $('hbsvg'), d = +S.hbd;
+  document.querySelectorAll('[data-hbd]').forEach(b => b.classList.toggle('on', +b.dataset.hbd === d));
+  const ck = d ? dayKey(new Date(Date.now() - d * 864e5)) : '';
+  hbPts = S.history.filter(h => h.total > 0 && (!d || h.d >= ck));
+  $('hbX').hidden = $('hbDot').hidden = true;
+  if (hbSel >= hbPts.length) hbSel = -1;
+  if (S.hide || hbPts.length < 2) {
+    svg._geo = null; if (svg._ro) svg._ro.disconnect();
+    svg.innerHTML = `<text x="50%" y="50%" text-anchor="middle" font-size="12" fill="var(--hmute)" font-family="Noto Sans JP">${S.hide ? '金額を伏せているあいだは出しません' : '記録が2日分たまると出ます'}</text>`;
+    hbHead(); return;
+  }
+  lineChart(svg, [{y:hbPts.map(h => h.total), c:'var(--hink)', fill:true}], {x:hbPts.map(h => { const t = new Date(h.d + 'T00:00:00'); return (t.getMonth() + 1) + '/' + t.getDate(); }), fy:man});
+  hbHead(); hbMark();
+}
+/* 選んだ点に縦線と丸を置く */
+function hbMark() {
+  const g = $('hbsvg')._geo, x = $('hbX'), dot = $('hbDot');
+  if (!g || hbSel < 0 || hbSel >= g.n) { x.hidden = dot.hidden = true; return; }
+  const px = g.X(hbSel), py = g.Y(hbPts[hbSel].total);
+  x.hidden = dot.hidden = false;
+  x.style.left = px + 'px'; x.style.top = g.pt + 'px'; x.style.height = (g.H - g.pt - g.pb) + 'px';
+  dot.style.left = px + 'px'; dot.style.top = py + 'px';
+}
+function hbPick(e) {
+  const svg = $('hbsvg'), g = svg._geo; if (!g || !hbPts.length) return;
+  const i = g.ix(e.clientX - svg.getBoundingClientRect().left);
+  if (i === hbSel) return;
+  hbSel = i; hbHead(); hbMark();
+}
 function renderTop(sn) {
   setTotal(sn.total);
   /* カードの色は、持っている額の大きいコイン3つの色を混ぜる */
   const gl = coinList(sn).filter(x => x.v > 0).sort((a, b) => b.v - a.v), gd = ['var(--eth)', 'var(--link)', 'var(--sol)'];
-  [0, 1, 2].forEach(i => $('hcard').style.setProperty('--g' + (i + 1), gl[i] ? gl[i].col : gd[i]));
+  [0, 1, 2].forEach(i => $('hflip').style.setProperty('--g' + (i + 1), gl[i] ? gl[i].col : gd[i]));
   /* カードの下に、直近30日の総資産の形を薄く敷く。金額を伏せているときは出さない */
   const hp = S.hide ? [] : S.history.slice(-30).map(h => h.total).concat(sn.total ? [sn.total] : []);
   $('hspark').innerHTML = hp.length > 2 ? sparkSvg(hp) : '';
+  if (hbOn) renderBack();
   $('eye').setAttribute('aria-label', S.hide ? '金額を表示する' : '金額を隠す');
   $('eye').style.color = S.hide ? 'var(--ink)' : '';
   $('totalUsd').textContent = S.hide ? '' : (S.cur === 'usd' ? (sn.total ? '≈ ' + yen(sn.total) : '') : (sn.usdTotal ? '≈ ' + usd(sn.usdTotal) : ''));
@@ -2965,9 +3056,11 @@ function show(v) {
   const tv = v === 'px' ? 'home' : v;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.v === tv));
   document.documentElement.classList.toggle('pxv', v === 'px');
+  document.documentElement.dataset.view = v;
   /* 下のタブの印を、選んだタブの位置へ滑らせる */
   document.querySelector('.tabs nav').style.setProperty('--ti', Math.max(0, ['home', 'plan', 'stake', 'hist', 'set'].indexOf(tv)));
   if (!window._sn) render(); else paint();
+  if (v === 'home') fitTotal();
   window.scrollTo(0, prev === v || v === 'px' ? 0 : scrollMem[v] || 0);
 }
 
@@ -3243,7 +3336,17 @@ $('ncAdd').addEventListener('click', () => {
 });
 $('refresh').addEventListener('click', () => refresh(true));
 $('eye').addEventListener('click', () => { S.hide = !S.hide; save(); render(); });
-$('total').addEventListener('click', () => { S.cur = S.cur === 'usd' ? 'jpy' : 'usd'; save(); render(); });
+/* 総資産のカード：タップで裏返す。ドル換算の数字のタップだけは、円とドルの切り替え（以前は総額のタップでしていた） */
+$('hflip').addEventListener('click', e => {
+  if (e.target.closest('#hbFig')) return;
+  const pd = e.target.closest('[data-hbd]');
+  if (pd) { if (+pd.dataset.hbd !== +S.hbd) { S.hbd = +pd.dataset.hbd; hbSel = -1; save(); renderBack(); } return; }
+  if (e.target.closest('#totalUsd') && $('totalUsd').textContent) { S.cur = S.cur === 'usd' ? 'jpy' : 'usd'; save(); render(); return; }
+  flipCard(!hbOn);
+});
+/* 裏のグラフに触れる・なぞると、その日の総資産。縦に動かしたときはページのスクロールに任せる（touch-action:pan-y） */
+$('hbFig').addEventListener('pointerdown', hbPick);
+$('hbFig').addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) hbPick(e); });
 /* 「○分前」が止まって見えないように、30秒ごとに書き替える */
 /* 30秒ごとに「◯分前」を書き直し、設定した間隔がたっていれば取り直す。
    以前は開いている間に間隔の設定が効いておらず、戻ってきたときにしか見ていなかった */
