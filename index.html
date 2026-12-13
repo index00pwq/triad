@@ -30,6 +30,7 @@
 --glass:rgba(252,252,253,.84);
 --shadow:0 1px 1px rgba(19,21,26,.03),0 10px 28px -16px rgba(19,21,26,.14);
 --btc:#c2682a;--eth:#6d64c6;--link:#2a52d8;--other:#a9aeba;--sol:#2b9487;--trx:#bd3f4b;
+--x1:#3a7fb0;--x2:#a3478f;--x3:#5b8f3e;--x4:#7f8a2e;--x5:#4f6d8f;--x6:#7d7064;
 --ok:#1b7a4c;--warn:#b4382f}
 html[data-theme=dark]{color-scheme:dark;
 --bg:#0b0c0f;--card:#111317;--paper:#161920;--soft:#1c2027;--line:#24272f;
@@ -37,6 +38,7 @@ html[data-theme=dark]{color-scheme:dark;
 --glass:rgba(11,12,15,.84);
 --shadow:0 1px 1px rgba(0,0,0,.5),0 14px 34px -18px rgba(0,0,0,.8);
 --btc:#dd8b4c;--eth:#9a91ee;--link:#5d86ff;--other:#737a8a;--sol:#3fc6b1;--trx:#ef6f7a;
+--x1:#6aa9d8;--x2:#d77cc3;--x3:#86bd66;--x4:#b4c05a;--x5:#7f9cc0;--x6:#a89a8c;
 --ok:#4cc38a;--warn:#ef6f64}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
@@ -166,15 +168,25 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
 .legend{display:flex;gap:16px;justify-content:center;font-size:12px;color:var(--mute);margin-top:4px}
 .legend span::before{content:"";display:inline-block;width:14px;height:2px;background:var(--ink);vertical-align:middle;margin-right:6px}
 .legend span.cur::before{height:6px;border-radius:3px;background:var(--other)}
+.ring .c[data-ring]{cursor:pointer;transition:stroke-width .3s var(--ease)}
+.ring .c.sel{stroke-width:28}
+.ring .rc{cursor:pointer}
+.tgap{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.tgh{font-size:12px;color:var(--mute);margin-bottom:8px}
+.tgg{display:grid;gap:7px}
+.tgc{display:grid;grid-template-columns:10px minmax(0,1fr) auto 4.6em;gap:10px;align-items:center;font-size:13px}
+.tgc .num{text-align:right;white-space:nowrap}
+.tgc .num:nth-child(3){color:var(--mute);font-size:12px}
 </style>
 <main>
 <section class="view on" id="v-home">
   <div class="card">
     <h2 id="homeTitle">Allocation</h2>
-    <p class="lead" id="homeLead">外側の細い輪が目標、内側の太い輪が今の比率です。行をタップすると、金額の内訳が出ます。</p>
-    <div class="ringbox"><svg class="ring" id="ring" viewBox="0 0 300 300" role="img" aria-label="今の配分と目標の配分"></svg></div>
+    <p class="lead" id="homeLead">コインごとに、総資産に占める割合です。太い輪が今、外側の細い輪が目標（BTC・ETH・LINK・その他）。行をタップすると内訳が出ます。</p>
+    <div class="ringbox"><svg class="ring" id="ring" viewBox="0 0 300 300" role="img" aria-label="コインごとの割合と目標"></svg></div>
     <div class="legend"><span>目標</span><span class="cur">今</span></div>
     <div class="rows" id="rows"></div>
+    <div class="tgap" id="tgap"></div>
   </div>
   <div class="card">
     <h2>Unit Prices</h2>
@@ -714,6 +726,7 @@ const OTHER_DEF = [
   {id:'naoris', sym:'NAORIS', q:0, chain:null}
 ];
 const STLINK = '0xb8b295df2cd735b15be5eb419517aa626fc43cd5';
+const LINKT = '0x514910771af9ca656af840dff83e8264ecf986ca';  /* LINK 本体（ERC-20）。ステークする前のLINK */
 /* ---------- 自分で足すコインのチェーン ----------
    「コインを追加する」でチェーンを選ぶと、そのコインがアドレスを1つ（カンマ区切りで複数）持つ（o.addr。localStorage だけ）。
    どれもキー不要でブラウザから直接取れることを確かめたもの。bal(a) は枚数を返し、取れなければ throw する（前回の値が残る） */
@@ -1104,12 +1117,13 @@ async function fetchKiln(a) {
 }
 async function fetchEth() {
   const a = S.ethAddr.trim();
-  if (!/^0x[0-9a-fA-F]{40}$/.test(a)) { C.bal.eth = 0; C.bal.stlink = 0; if (C.bal.staked) C.bal.staked.ETH = 0; return 'skip'; }
-  const [e, s] = await Promise.all([
+  if (!/^0x[0-9a-fA-F]{40}$/.test(a)) { C.bal.eth = 0; C.bal.stlink = 0; C.bal.link = 0; if (C.bal.staked) C.bal.staked.ETH = 0; return 'skip'; }
+  const [e, s, l] = await Promise.all([
     rpc('eth_getBalance', [a, 'latest']),
-    rpc('eth_call', [{to:STLINK, data:'0x70a08231' + a.slice(2).toLowerCase().padStart(64, '0')}, 'latest'])
+    rpc('eth_call', [{to:STLINK, data:balData(a)}, 'latest']),
+    rpc('eth_call', [{to:LINKT, data:balData(a)}, 'latest'])
   ]);
-  C.bal.eth = wei(e); C.bal.stlink = wei(s); C.t.eth = Date.now();
+  C.bal.eth = wei(e); C.bal.stlink = wei(s); C.bal.link = wei(l); C.t.eth = Date.now();
   /* ステーク分。取れなくても残高は出す（前回の値のまま）。
      ただしアドレスを変えたときは、前のアドレスの値を残さない */
   if (C.kiln && C.kiln.for && C.kiln.for !== a.toLowerCase()) C.bal.staked.ETH = 0;
@@ -1302,7 +1316,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-13a';
+const BUILD = '2026-12-13b';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1381,7 +1395,7 @@ const refresh = byUser => runJobs(Object.keys(JOBS), byUser);
 const WALLET = {
   btc:{job:'BTC', addr:() => S.btcAddr, q:() => C.bal.btc, id:'bitcoin'},
   eth:{job:'ETH', addr:() => S.ethAddr, q:() => C.bal.eth + ((C.bal.staked && C.bal.staked.ETH) || 0), id:'ethereum'},
-  link:{job:'ETH', addr:() => S.ethAddr, q:() => C.bal.stlink, id:'chainlink'}
+  link:{job:'ETH', addr:() => S.ethAddr, q:() => linkWal(), id:'chainlink'}
 };
 const fprint = t => { let h = 5381; for (const ch of String(t || '').trim()) h = (h * 33 + ch.charCodeAt(0)) >>> 0; return h.toString(36); };
 function watchWallet(keys) {
@@ -1429,12 +1443,14 @@ function wnewHtml() {
 }
 
 /* ---------- portfolio math ---------- */
+/* ウォレットの LINK ＝ stLINK ＋ ステークする前の LINK（どちらも1枚＝1 LINK として数える） */
+const linkWal = () => (+C.bal.stlink || 0) + (+C.bal.link || 0);
 function snapshot() {
   const P = C.prices, px = id => (P[id] && P[id].jpy) || 0;
   const q = {
     btc: C.bal.btc + num(S.manual.btc),
     eth: C.bal.eth + ethStaked() + num(S.manual.eth),
-    link: C.bal.stlink + num(S.manual.link)
+    link: linkWal() + num(S.manual.link)
   };
   const v = {btc:q.btc * px('bitcoin'), eth:q.eth * px('ethereum'), link:q.link * px('chainlink'), other:0};
   const others = S.others.map(o => {
@@ -1499,7 +1515,7 @@ function costView(k, sn) {
    ウォレットから取れているのに、手入力が「買った」で記録した枚数の合計以下なら、そこから来たものとみなす */
 function dupManual(k) {
   const m = num(S.manual[k]), bq = S.buys.filter(b => b.k === k).reduce((s, b) => s + b.q, 0);
-  const wal = k === 'btc' ? C.bal.btc : k === 'eth' ? C.bal.eth + ethStaked() : C.bal.stlink;
+  const wal = k === 'btc' ? C.bal.btc : k === 'eth' ? C.bal.eth + ethStaked() : linkWal();
   return m > 0 && bq > 0 && wal > 0 && m <= bq * 1.02 ? m : 0;
 }
 /* 今の積立額を続けたとき、BTC・ETH・LINKが目標比率に収まるまで何ヶ月か。
@@ -1616,48 +1632,77 @@ const SCOL = {eth:'var(--eth)', link:'var(--link)', sol:'var(--sol)', trx:'var(-
 const LBL = {btc:'BTC', eth:'ETH', link:'LINK', other:'Other'};
 const KEYS = ['btc', 'eth', 'link', 'other'];
 
-function arcs(cx, r, w, fr, cls) {
+const openRow = new Set();
+/* その他のコインの色。SOL・TRX は決まった色、ほかは足した順に6色を回す */
+const XN = 6;
+function ocol(o) {
+  if (o.sym === 'SOL') return 'var(--sol)';
+  if (o.sym === 'TRX') return 'var(--trx)';
+  const i = S.others.findIndex(x => x.id === o.id);
+  return 'var(--x' + ((Math.max(0, i) % XN) + 1) + ')';
+}
+/* Assets の主役：コインごとの割合。BTC・ETH・LINK はいつも出し、その他は持っているものだけ1枚ずつ */
+function coinList(sn) {
+  const main = MAIN.map(c => ({k:c.k, sym:c.sym, col:COL[c.k], q:sn.q[c.k], v:sn.v[c.k], d:c.k === 'link' ? 2 : 6, main:true}));
+  const oth = sn.others.filter(o => o.v > 0 || o.q > 0).map(o => ({k:'o:' + o.id, sym:o.sym, col:ocol(o), q:o.q, v:o.v, d:o.q >= 1000 ? 2 : 6, o}))
+    .sort((a, b) => b.v - a.v);
+  const list = main.concat(oth).map(x => ({...x, r:sn.total ? x.v / sn.total : 0}));
+  return S.sort === 'value' ? list.sort((a, b) => b.v - a.v) : list;
+}
+/* まん中に出すコイン。自分でタップして選ぶまでは、いちばん割合の大きいコイン */
+let ringSel = '', ringPick = false;
+function segs(cx, r, w, list, cls, tap) {
   const L = 2 * Math.PI * r; let off = 0, s = '';
-  KEYS.forEach(k => {
-    const len = Math.max(0, fr[k]) * L;
-    if (len > 0.5) s += `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${COL[k]}" stroke-width="${w}" stroke-dasharray="${Math.max(0, len - 2).toFixed(2)} ${(L - len + 2).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${cx} ${cx})" class="${cls}"/>`;
+  list.forEach(x => {
+    const len = Math.max(0, x.f) * L;
+    if (len > 0.5) s += `<circle cx="${cx}" cy="${cx}" r="${r}" fill="none" stroke="${x.col}" stroke-width="${w}" stroke-dasharray="${Math.max(0, len - 2).toFixed(2)} ${(L - len + 2).toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}" transform="rotate(-90 ${cx} ${cx})" class="${cls}${tap && x.k === ringSel ? ' sel' : ''}"${tap ? ` data-ring="${esc(x.k)}"` : ''}/>`;
     off += len;
   });
   return s;
 }
-const openRow = new Set();
+/* 輪：内側の太い輪がコインごとの今の割合、外側の細い輪が目標（BTC・ETH・LINK・その他）。
+   まん中には選んでいるコインの割合を大きく出す。輪をタップするとそのコイン、まん中をタップすると次のコイン */
+function renderRing(sn) {
+  const list = coinList(sn), has = sn.total > 0;
+  const byShare = list.filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+  if (!ringPick || !byShare.some(x => x.k === ringSel)) ringSel = byShare.length ? byShare[0].k : '';
+  const sel = list.find(x => x.k === ringSel);
+  const T = KEYS.map(k => ({k, col:COL[k], f:S.target[k] / 100}));
+  $('ring').innerHTML =
+    `<circle cx="150" cy="150" r="138" fill="none" stroke="var(--soft)" stroke-width="3"/>` + segs(150, 138, 3, T, 't') +
+    `<circle cx="150" cy="150" r="112" fill="none" stroke="var(--soft)" stroke-width="22"/>` +
+    (has ? segs(150, 112, 22, byShare.map(x => ({k:x.k, col:x.col, f:x.r})), 'c', true) : '') +
+    `<circle cx="150" cy="150" r="92" fill="transparent" data-ringnext="1" class="rc"/>` +
+    `<text x="150" y="128" text-anchor="middle" font-size="16" font-weight="500" fill="${sel ? sel.col : 'var(--mute)'}" font-family="Inter" pointer-events="none">${sel ? esc(sel.sym) : ''}</text>` +
+    `<text x="150" y="172" text-anchor="middle" font-size="44" font-weight="500" fill="var(--ink)" font-family="Inter" pointer-events="none">${sel ? (sel.r * 100).toFixed(1) + '%' : '—'}</text>` +
+    `<text x="150" y="198" text-anchor="middle" font-size="13" fill="var(--mute)" font-family="Noto Sans JP" pointer-events="none">${sel ? (byShare.length > 1 ? 'タップで次のコイン' : '総資産に占める割合') : '価格と残高を取得すると出ます'}</text>`;
+}
+function oLines(o) {
+  const lines = [];
+  const d = o.q >= 1000 ? 2 : 6;
+  /* TRX・SOLは自動取得した中にステーク中の分が混ざっているので分けて見せる */
+  /* SOLも同じ。自動で見つけたステーク用アカウントの分 */
+  const sk = (o.sym === 'TRX' || o.sym === 'SOL') && C.bal.staked ? +C.bal.staked[o.sym] || 0 : 0;
+  const frz = sk > 0 ? Math.min(sk, o.autoQ) : 0;
+  if (o.autoQ - frz > 0) lines.push({n:o.sym + '（ウォレット）', q:o.autoQ - frz, u:o.sym, v:(o.autoQ - frz) * o.p, d});
+  if (frz > 0) lines.push({n:o.sym + '（ステーキング中）', q:frz, u:o.sym, v:frz * o.p, d});
+  if (o.stkQ > 0) lines.push({n:o.sym + '（ステーキング中）', q:o.stkQ, u:o.sym, v:o.vStk, d});
+  /* 枚数が入っているコインだけ、その場で直せる欄を出す */
+  if (o.q > 0) lines.push({n:o.sym + '（手入力の分）', q:o.manQ, u:o.sym, v:o.vMan, d, mk:'o' + S.others.findIndex(x => x.id === o.id)});
+  /* 枚数はあるのに値段が無い＝ id が CoinGecko と違う。黙って ¥0 にせず、確かめどころを出す */
+  if (o.q > 0 && !(o.p > 0) && C.t.prices && C.t.pxSrc !== 'cb') lines.push({sep:o.sym + ' の値段が取れていません。設定の id（' + o.id + '）が CoinGecko と同じか確かめてください'});
+  return lines;
+}
 function detail(k, sn) {
   let lines;
-  if (k === 'other') {
-    lines = [];
-    (S.sort === 'value' ? sn.others.slice().sort((a, b) => b.v - a.v) : sn.others.slice()).forEach(o => {
-      const d = o.q >= 1000 ? 2 : 6;
-      /* TRX・SOLは自動取得した中にステーク中の分が混ざっているので分けて見せる */
-      /* SOLも同じ。自動で見つけたステーク用アカウントの分 */
-      const sk = (o.sym === 'TRX' || o.sym === 'SOL') && C.bal.staked ? +C.bal.staked[o.sym] || 0 : 0;
-      const frz = sk > 0 ? Math.min(sk, o.autoQ) : 0;
-      if (o.autoQ - frz > 0) lines.push({n:o.sym + '（ウォレット）', q:o.autoQ - frz, u:o.sym, v:(o.autoQ - frz) * o.p, d});
-      if (frz > 0) lines.push({n:o.sym + '（ステーキング中）', q:frz, u:o.sym, v:frz * o.p, d});
-      if (o.stkQ > 0) lines.push({n:o.sym + '（ステーキング中）', q:o.stkQ, u:o.sym, v:o.vStk, d});
-      /* 枚数が入っているコインだけ、その場で直せる欄を出す */
-      if (o.q > 0) lines.push({n:o.sym + '（手入力の分）', q:o.manQ, u:o.sym, v:o.vMan, d, mk:'o' + S.others.findIndex(x => x.id === o.id)});
-      /* 枚数はあるのに値段が無い＝ id が CoinGecko と違う。黙って ¥0 にせず、確かめどころを出す */
-      if (o.q > 0 && !(o.p > 0) && C.t.prices && C.t.pxSrc !== 'cb') lines.push({sep:o.sym + ' の値段が取れていません。設定の id（' + o.id + '）が CoinGecko と同じか確かめてください'});
-    });
-    /* その他の中での目標比率を決めていれば、銘柄ごとのズレも出す */
-    const ot = S.otherTarget, tsum = Object.keys(ot).reduce((s, k) => s + num(ot[k]), 0);
-    if (tsum > 0 && sn.v.other > 0) {
-      lines.push({sep:'その他の中での比率（目標 ÷ 今）'});
-      sn.others.filter(o => o.v > 0 || num(ot[o.sym]) > 0).sort((a, b) => b.v - a.v).forEach(o => {
-        const cur = o.v / sn.v.other * 100, tg = num(ot[o.sym]) / tsum * 100;
-        lines.push({n:o.sym, txt:'目標 ' + tg.toFixed(0) + '%　今 ' + cur.toFixed(1) + '%　' + (cur - tg >= 0 ? '+' : '−') + Math.abs(cur - tg).toFixed(1) + 'pt', v:o.v});
-      });
-    }
+  if (k.indexOf('o:') === 0) {
+    const o = sn.others.find(x => 'o:' + x.id === k);
+    lines = o ? oLines(o) : [];
   } else {
     const src = {
       btc:  [['ウォレット', C.bal.btc], ['手入力の分', num(S.manual.btc), 'btc']],
       eth:  [['ウォレット', C.bal.eth], ['ステーキング中', ethStaked()], ['手入力の分', num(S.manual.eth), 'eth']],
-      link: [['stLINK（ウォレット）', C.bal.stlink], ['手入力の分', num(S.manual.link), 'link']]
+      link: [['LINK（ウォレット）', +C.bal.link || 0], ['stLINK（ウォレット・ステーク中）', C.bal.stlink], ['手入力の分', num(S.manual.link), 'link']]
     }[k];
     lines = src.map(([n, q, mk]) => ({n, q, u:LBL[k], v:q * sn.px[k], d:k === 'link' ? 2 : 6, mk}));
   }
@@ -1672,31 +1717,29 @@ function detail(k, sn) {
              : l.q != null ? `<div class="dq num">${esc(qty(l.q, l.d))} ${esc(l.u)}　総資産の ${sn.total ? (l.v / sn.total * 100).toFixed(1) : '0.0'}%</div>` : '') +
       `</div><div class="v num">${mny(l.v)}</div></div>`;
   return '<div class="det">' + lines.map(l => row(l)).join('') +
-    (lines.length > 1 ? row({n:LBL[k] + ' 合計', q:null, v:sn.v[k]}, 'tot') : '') + '</div>';
+    (lines.length > 1 && LBL[k] ? row({n:LBL[k] + ' 合計', q:null, v:sn.v[k]}, 'tot') : '') + '</div>';
 }
 function renderHome(sn) {
-  const T = {}; KEYS.forEach(k => T[k] = S.target[k] / 100);
-  const has = sn.total > 0;
-  let worst = null;
-  ['btc', 'eth', 'link'].forEach(k => { const g = sn.r[k] - T[k]; if (!worst || g < worst.g) worst = {k, g}; });
-  $('ring').innerHTML =
-    `<circle cx="150" cy="150" r="138" fill="none" stroke="var(--soft)" stroke-width="3"/>` + arcs(150, 138, 3, T, 't') +
-    `<circle cx="150" cy="150" r="112" fill="none" stroke="var(--soft)" stroke-width="22"/>` + (has ? arcs(150, 112, 22, sn.r, 'c') : '') +
-    `<text x="150" y="132" text-anchor="middle" font-size="13" fill="var(--mute)" font-family="Noto Sans JP">${has && worst.g < 0 ? 'いちばん足りない' : '目標との差'}</text>` +
-    `<text x="150" y="168" text-anchor="middle" font-size="34" font-weight="500" fill="${has ? COL[worst.k] : 'var(--mute)'}" font-family="Inter">${has ? LBL[worst.k] : '—'}</text>` +
-    `<text x="150" y="194" text-anchor="middle" font-size="14" fill="var(--mute)" font-family="Inter">${has ? (worst.g * 100).toFixed(1) + ' pt' : ''}</text>`;
-  const order = S.sort === 'value' ? KEYS.slice().sort((a, b) => sn.v[b] - sn.v[a]) : KEYS;
-  $('rows').innerHTML = order.map(k => {
-    const g = (sn.r[k] - T[k]) * 100;
-    const n = k === 'other' ? sn.others.filter(o => o.q > 0).length : 0;
-    const sub = k === 'other' ? (n ? n + '銘柄' : '0銘柄') : qty(sn.q[k], k === 'link' ? 2 : 6) + ' ' + LBL[k];
-    const op = openRow.has(k);
-    return `<div class="row" data-row="${k}" role="button" tabindex="0" aria-expanded="${op}" aria-label="${LBL[k]}の内訳を${op ? '閉じる' : '開く'}"><span class="dot" style="background:${COL[k]}"></span>
-      <div><div class="nm">${LBL[k]}<span class="chev" aria-hidden="true">▼</span></div><div class="q num">${esc(sub)} · ${mny(sn.v[k])}</div></div>
-      <div class="r"><div class="pct">${pct(sn.r[k])}</div><div class="gap num">目標 ${S.target[k]}%　${g >= 0 ? '+' : ''}${g.toFixed(1)}pt</div></div>
-      <div class="bar"><i style="width:${Math.min(100, sn.r[k] * 100)}%;background:${COL[k]}"></i><b style="left:calc(${Math.min(100, T[k] * 100)}% - 1px)"></b></div>
-      <div class="dwrap${op ? ' open' : ''}"${op ? '' : ' inert'}><div class="din">${detail(k, sn)}</div></div></div>`;
+  renderRing(sn);
+  const list = coinList(sn), has = sn.total > 0;
+  const ot = S.otherTarget, tsum = Object.keys(ot).reduce((a, k) => a + num(ot[k]), 0);
+  $('rows').innerHTML = list.map(x => {
+    const op = openRow.has(x.k);
+    let sub2 = '';
+    if (x.main) { const g = (x.r - S.target[x.k] / 100) * 100; sub2 = `目標 ${S.target[x.k]}%　${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}pt`; }
+    else if (tsum > 0 && num(ot[x.sym]) > 0) sub2 = `その他の中で目標 ${(num(ot[x.sym]) / tsum * 100).toFixed(0)}%・今 ${sn.v.other ? (x.v / sn.v.other * 100).toFixed(0) : 0}%`;
+    return `<div class="row" data-row="${esc(x.k)}" data-sym="${esc(x.sym)}" role="button" tabindex="0" aria-expanded="${op}" aria-label="${esc(x.sym)}の内訳を${op ? '閉じる' : '開く'}"><span class="dot" style="background:${x.col}"></span>
+      <div><div class="nm">${esc(x.sym)}<span class="chev" aria-hidden="true">▼</span></div><div class="q num">${esc(qty(x.q, x.d))} ${esc(x.sym)} · ${mny(x.v)}</div></div>
+      <div class="r"><div class="pct">${has ? pct(x.r) : '—'}</div>${sub2 ? `<div class="gap num">${esc(sub2)}</div>` : ''}</div>
+      <div class="bar"><i style="width:${Math.min(100, x.r * 100)}%;background:${x.col}"></i>${x.main ? `<b style="left:calc(${Math.min(100, S.target[x.k])}% - 1px)"></b>` : ''}</div>
+      <div class="dwrap${op ? ' open' : ''}"${op ? '' : ' inert'}><div class="din">${detail(x.k, sn)}</div></div></div>`;
   }).join('');
+  /* 目標（4つの分類）との差は、脇役として下に小さくまとめる */
+  $('tgap').innerHTML = has ? `<div class="tgh">目標との差</div><div class="tgg">` + KEYS.map(k => {
+    const g = (sn.r[k] - S.target[k] / 100) * 100;
+    return `<div class="tgc"><span class="dot" style="background:${COL[k]}"></span><span>${k === 'other' ? 'その他' : LBL[k]}</span>` +
+      `<span class="num">${pct(sn.r[k])} / ${S.target[k]}%</span><span class="num" style="color:${Math.abs(g) < 1 ? 'var(--mute)' : g < 0 ? 'var(--warn)' : 'var(--ink)'}">${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}pt</span></div>`;
+  }).join('') + `</div>` : '';
   renderUpx(sn);
 }
 /* 1枚あたりの値段の一覧。BTC・ETH・LINK と、枚数が入っているその他のコイン。
@@ -1704,7 +1747,7 @@ function renderHome(sn) {
 function renderUpx(sn) {
   const P = C.prices || {};
   const list = MAIN.map(c => ({id:c.cg, sym:c.sym, col:c.color}))
-    .concat((sn.others || []).filter(o => o.q > 0 && o.p > 0).map(o => ({id:o.id, sym:o.sym, col:'var(--other)'})))
+    .concat((sn.others || []).filter(o => o.q > 0 && o.p > 0).map(o => ({id:o.id, sym:o.sym, col:ocol(o)})))
     .filter(c => P[c.id] && P[c.id].jpy > 0);
   pxList = list;
   const some24 = list.some(c => isFinite(P[c.id].jpy_24h_change));
@@ -2609,13 +2652,21 @@ document.addEventListener('click', e => {
     else if (!db.dataset.armed) { db.dataset.armed = Date.now(); db.textContent = 'もう一度で取消'; setTimeout(() => { if (db.isConnected) { delete db.dataset.armed; db.textContent = '取り消す'; } }, 3000); }
   }
   if (e.target.closest('.det input')) return;
+  /* 輪のタップ：そのコインをまん中に。まん中のタップ：割合の大きい順に次のコインへ */
+  const rg = e.target.closest('[data-ring]');
+  if (rg && window._sn) { ringSel = rg.getAttribute('data-ring'); ringPick = true; renderRing(window._sn); return; }
+  if (e.target.closest('[data-ringnext]') && window._sn) {
+    const L = coinList(window._sn).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
+    if (L.length) { const i = L.findIndex(x => x.k === ringSel); ringSel = L[(i + 1) % L.length].k; ringPick = true; renderRing(window._sn); }
+    return;
+  }
   const rw = e.target.closest('[data-row]');
   /* 開閉は描き直さずに印を付け替えるだけ。高さの動きが途切れないように */
   if (rw) {
     const k = rw.dataset.row, op = !openRow.has(k);
     op ? openRow.add(k) : openRow.delete(k);
     rw.setAttribute('aria-expanded', op);
-    rw.setAttribute('aria-label', LBL[k] + 'の内訳を' + (op ? '閉じる' : '開く'));
+    rw.setAttribute('aria-label', (rw.dataset.sym || LBL[k]) + 'の内訳を' + (op ? '閉じる' : '開く'));
     const w = rw.querySelector('.dwrap'); if (w) { w.classList.toggle('open', op); w.inert = !op; }
   }
   const sk = e.target.closest('[data-sk]');

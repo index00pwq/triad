@@ -35,6 +35,8 @@
 
 LINK は必ず `chainlink`（イーサリアム上のLINK本体）。ブリッジ版・ラップ版のidに変えない。
 
+**LINK の枚数 ＝ ウォレットの LINK（ステーク前・`C.bal.link`）＋ stLINK（`C.bal.stlink`）＋ 手入力。** `linkWal()` が前の2つを足す。以前は stLINK だけを数えていて、買ったばかりでまだステークしていない LINK が集計されていなかった。LINK を stLINK にしても合計は変わらない。Stake タブと `ownApr()` は stLINK だけを見る
+
 ### その他（`OTHER_DEF`）
 
 | 銘柄 | CoinGecko id | 枚数の取得元 |
@@ -91,7 +93,7 @@ localStorage のキーは2つだけ。構造を変えるときは `migrate()` �
 ### `triad.v1` → `S`（ユーザー入力・設定）
 
 ```
-ethAddr   イーサリアム（ETH・stLINK・AAVE・UNI・AVAX）
+ethAddr   イーサリアム（ETH・LINK・stLINK・AAVE・UNI・AVAX）
 btcAddr   ビットコイン（カンマ/空白区切りで複数可）
 solAddr   ソラナ
 trxAddr   トロン
@@ -149,7 +151,7 @@ at     記録した時刻
 
 ```
 prices   CoinGecko の価格
-bal      {eth, stlink, btc, other:{SOL,TRX,AAVE,LTC,UNI,AVAX}, staked:{TRX, SOL, ETH}}
+bal      {eth, link, stlink, btc, other:{SOL,TRX,AAVE,LTC,UNI,AVAX,…}, staked:{TRX, SOL, ETH}}
 kiln     ETHステークの持分トークン探しの記録 {is:{トークン: Native20か}, tok:[見つけたトークン], for:アドレス, at}
 dpx      日ごとの価格（円）1年分 {'<id>': {at, m:{'YYYY-MM-DD': 円}, src:'cg'|'cb'}}。報酬の円換算用。12時間キャッシュ
 solScan  ソラナのステーク用アカウント探しの記録 {ウォレット: {acc:[見つけたアカウント], top, bot:読んだ範囲の新旧の署名, done}}
@@ -172,7 +174,7 @@ t        各取得の最終時刻。t.last は「試した」時刻、t.prices �
 | 価格の予備（CoinGecko が取れないとき） | `api.coinbase.com/v2/exchange-rates?currency=JPY`（`1 / rates[記号]` が円の価格。BTC・ETH・LINK・SOL・AAVE・LTC・UNI・AVAX と USD。**TRX・NAORIS は無い**。24h変化率も無い） |
 | チャート・日ごとの価格の予備 | `api.exchange.coinbase.com/products/{記号}-USD/candles`（ドル建てだけ。今の為替で円に直す＝目安。1回300本まで。**TRX・NAORIS は無い**） |
 | ETHステークの持分トークン探し | `eth.blockscout.com/api/v2/addresses/{addr}/tokens?type=ERC-20` と `/addresses/{トークン}`（中身が Native20 か） |
-| ETH・stLINK・AAVE・UNI 残高 | Ethereum JSON-RPC（`ethereum-rpc.publicnode.com` → `eth.llamarpc.com` → `rpc.ankr.com/eth`） |
+| ETH・LINK・stLINK・AAVE・UNI 残高 | Ethereum JSON-RPC（`ethereum-rpc.publicnode.com` → `eth.llamarpc.com` → `rpc.ankr.com/eth`） |
 | AVAX 残高 | `api.avax.network/ext/bc/C/rpc`（`eth_getBalance`） |
 | SOL 残高・ステーク分 | `solana-rpc.publicnode.com`（`getMultipleAccounts`・`getSignaturesForAddress`・`getTransaction`） |
 | TRX 残高 | `api.trongrid.io/v1/accounts/{addr}`（`balance` + `frozenV2`、単位は sun＝1e6） |
@@ -215,7 +217,8 @@ fetchPrices()  MAIN + S.others の価格。CoinGecko → だめなら Coinbase �
 cg(url)        CoinGecko を呼ぶ。429（や CORS の付かない通信エラー）なら cgHold を1分立てる
 fetchPricesCb() 予備の価格（Coinbase）。CB に対応表。無いコインは前回の値のまま
 rpc()          Ethereum RPC（複数エンドポイントを順に試す）
-fetchEth()     ethAddr から ETH残高 + stLINK残高
+fetchEth()     ethAddr から ETH残高 + LINK残高（LINKT）+ stLINK残高
+linkWal()      ウォレットの LINK ＋ stLINK
 fetchBtc()     btcAddr（複数可）から BTC残高を合算
 fetchOthers()  その他コインの残高。チェーンごとに分岐、1つでも失敗したら throw
 CHAINS         自分で足すコインのチェーン（NEAR など）。bal(a) で枚数を取る。nearQ() / nearBal() は NEAR 用
@@ -258,7 +261,7 @@ costOf(k)      元本と記録上の枚数（openCost + buys）
 costView(k, sn) 元本・ウォレットの枚数・平均取得単価・損益・記録とのずれ（gap）
 dupManual(k)   以前の「手入力にも足す」で足した枚数が manual に残っていそうなら、その枚数
 recordBuy(sn)  いまの振り分けを buys に記録する（元本のため）。枚数は足さない。届くのを待つ印 w を付ける
-watchWallet(keys) 取得のあと、ウォレットの BTC・ETH（ステーク込み）・stLINK が増えていたら S.wnew に入れる
+watchWallet(keys) 取得のあと、ウォレットの BTC・ETH（ステーク込み）・LINK（stLINK込み）が増えていたら S.wnew に入れる
 wnewHtml()     S.wnew を Assets のお知らせにする（払った額の欄・記録する／買った分ではない）
 etaMonths(sn)  いまのペースで目標比率に入るまでの月数（最大600か月で打ち切り）
 yearly()       年ごとの {start, end, inv, diff, gain, days}
@@ -284,7 +287,7 @@ buzz(n) / tick()  振動（下記）
 
 画面は5タブ：Assets `home` / Plan `plan` / Stake `stake` / Trend `hist` / Settings `set`
 
-- Assets：Allocation（輪と内訳）/ Unit Prices（1枚あたりの値段。行をタップするとチャート画面へ。**この並びがそのままチャート画面の横スワイプの順番になる**）
+- Assets：Allocation（**コインごとの割合が主役**。輪と1コイン1行、下に「目標との差」）/ Unit Prices（1枚あたりの値段。行をタップするとチャート画面へ。**この並びがそのままチャート画面の横スワイプの順番になる**）
 - Plan：Monthly Plan（振り分け）/ Buy Log（積立の記録）/ Cost & P/L（元本・評価額・平均取得単価）
 - Stake：Staking（1年で増える見込みの合計と、1銘柄1行。タップで何年後の枚数・グラフ・年率の出どころ・年率の上書きが開く）/ Rewards（ステークで増えた枚数と、増えた日の時価での円換算。年ごとの合計と申告用CSV）
 - Trend：Trend（推移・Share / Value / Stack、30D / 90D / All / 月末）/ vs Target / Yearly
@@ -326,7 +329,14 @@ buzz(n) / tick()  振動（下記）
 以前はタブを押すたび・更新のたびに全画面（グラフ込み）を描き直していて、これがもたつきの元だった。
 **画面を足したら `PAINT` に登録すること。** 登録しないと一度も描かれない。Settings の画面ロックのカード（`renderLock()`）は `PAINT.set` で描いている
 
-Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。保存しない）。
+**Assets の Allocation はコインごとの割合が主役**（ユーザーの希望。以前は輪のまん中に「いちばん足りない」コインを出し、行も BTC・ETH・LINK・その他の4分類だった。戻さないこと）
+- `coinList(sn)`：BTC・ETH・LINK はいつも、その他は持っているものだけ1枚ずつ。並びは `S.sort`（金額順／BTC・ETH・LINK のあとに金額順）
+- 輪（`renderRing()`）：内側の太い輪がコインごとの今の割合、外側の細い輪が目標（4分類のまま）。まん中は選んでいるコインの割合を大きく。**自分でタップするまで（`ringPick`）はいちばん大きいコイン**。輪をタップでそのコイン、まん中をタップで次のコイン
+- 行の右は総資産に占める割合。BTC・ETH・LINK だけ「目標 ○%・±pt」とバーの目盛りを付ける。その他のコインは、その他の中での目標比を決めていればそれを出す
+- 目標（BTC・ETH・LINK・その他の4分類）との差は、行の下の `#tgap` に小さくまとめる。積立（Plan）は今までどおりこの4分類で考える
+- その他のコインの色は `ocol()`：SOL・TRX は決まった色、ほかは `S.others` の並び順で `--x1`〜`--x6` を回す（Unit Prices も同じ色）
+
+Assets の行はタップで内訳が開く（開閉状態は `openRow`。保存しない）。キーは BTC・ETH・LINK が `btc` / `eth` / `link`、その他のコインが `o:<id>`。
 金額が長いと右の「目標 ○%」と重なるので、`.row .q` は折り返す指定にしてある（`white-space:normal`）。省略記号にすると金額が読めなくなるので戻さないこと。
 
 ### stLINK の年率（`ownApr()`）
@@ -367,7 +377,7 @@ Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。
   - 増えた分のうち、**1,000円に満たないもの・1日0.3%（最大7日分）以内のものはステーキング報酬とみなして聞かない**
   - 「この内容で買った」で記録して届くのを待っている分（`w`）と古い順に突き合わせ、残りが記録済みの3割を超え、1,000円以上のときだけ聞く（送金手数料や値動きのずれは見逃す）。一部だけ移したときは残りの `w` を次のために取っておく。30日届かない `w` は外す
   - お知らせは Assets のいちばん上。払った額の欄にはその時の価格での見積もりを入れておき、直してから記録できる（取引所ではドルで払うため）。`S.hide` のときは欄を空にし、空のまま押すと見積もりで記録する。打っている途中は `renderTop()` がお知らせを描き直さない
-  - stLINK は LINK を入れて stLINK にしたときに増えるので、そのときに聞く（ウォレットの LINK そのものは数えていない）
+  - LINK は `linkWal()`（LINK ＋ stLINK）で見る。LINK を stLINK にしても合計は変わらないので聞かない
 - **元本と損益（`costOf` / `costView`）** — 元本は `S.openCost`（記録を付ける前から持っていた分）＋ `S.buys` の円。**平均取得単価は 元本 ÷ ウォレット（＋手入力）の今の枚数**（送金手数料やステーキングで増えた分も入る）。ずれの注意は3種類：ウォレットが記録より1割以上多い（openCost が入っていない）／1割以上少ない（まだ取引所にある。このときは平均を出さない）／元本の記録がない
 - **`vsTarget()` の前提** — BTC・ETH・LINK の価格は `total × r[k] ÷ q[k]` で記録から逆算している。その他は値動きなしとみなす。実績には期間中の積立が入っているので、それを引いてから比べる。**あくまで試算なので、画面にも前提を書いてある。消さないこと**
 - **`rewardsOf()`** — `ownApr()` と同じ 0〜+0.3%/日 の考え方。増えた日ごとの枚数（`ev`）も返す。手入力のステーク枚数は、ユーザーが更新したときしか増えない
@@ -420,7 +430,7 @@ Assetsタブの4行はタップで内訳が開く（開閉状態は `openRow`。
 - **金色は使わない**
 - **ライトとダークを切り替えられる。** `S.theme` が `auto`（既定・端末の設定に従う）/ `light` / `dark`。ヘッダーの右から2番目のボタンで切り替える
   - 色は**全部** `:root` と `html[data-theme=dark]` の CSS変数にある。ここ以外に色を直書きしないこと（JSに色リテラルを書くと片方のテーマで読めなくなる）
-  - 変数：`--bg` `--card` `--paper` `--soft` `--line` `--ink` `--mute` `--faint` `--glass` `--shadow` `--btc` `--eth` `--link` `--other` `--sol` `--trx` `--ok` `--warn`
+  - 変数：`--bg` `--card` `--paper` `--soft` `--line` `--ink` `--mute` `--faint` `--glass` `--shadow` `--btc` `--eth` `--link` `--other` `--sol` `--trx` `--x1`〜`--x6`（その他のコイン） `--ok` `--warn`
   - `<head>` の先頭にある小さなインラインスクリプトが、CSSより前に `data-theme` を付けて初回のちらつきを防いでいる。消さないこと
   - `applyTheme()` が `<meta name="theme-color">` も書き換える
 - 見出しは Cormorant Garamond、数字は Inter、日本語の本文は Noto Sans JP
