@@ -77,17 +77,15 @@ SOL・TRX・LTC のアドレス欄は**カンマ区切りで複数入れられ�
 
 `S.tgt = {キー: %}`。キーは `btc` / `eth` / `link` / `o:<CoinGecko id>`。**どのコインにも目標を決められ、決めなくてもよい**（ユーザーの希望：投資方針が変わっても使えるように）。新しく使う人は目標なしで始まる。
 
-- 合計は100でなくてよい。残りは「目標を決めていない分」で、積立では買い足さない。100を超えたら注意だけ出す
+- 合計は100でなくてよい。100を超えたら注意だけ出す
+- 使い道は Assets の「目標との差」・行の目盛り・輪の外側と、Trend の点線（コインごと）、vs Target
 - 以前の `S.target`（BTC 30 / ETH 20 / LINK 40 / その他 10 の4分類）は、`migrate()` が BTC・ETH・LINK の分だけ `S.tgt` に移す（その他は積立の対象外だったので移さない）。移したら `S.tgtV = 1` を立て、`S.target` と `S.otherTarget` は消す。古いバックアップを読み込んだときも移し直す（`applyBackup()` が `tgtV` を外してから読む）
-- 目標を決めていないとき：Assets は「目標との差」の代わりに案内とボタン、輪の外側の細い輪と凡例は出さない。Plan は振り分けを出さない。Trend の目標線と vs Target も出さない
-- Trend・vs Target は記録が4分類なので、`catT()` で目標を BTC・ETH・LINK・その他に束ねて使う
+- 目標を決めていないとき：Assets は「目標との差」の代わりに案内とボタン、輪の外側の細い輪と凡例は出さない。Trend の目標線と vs Target も出さない
+- vs Target は記録が4分類なので、`catT()` で目標を BTC・ETH・LINK・その他に束ねて使う
 
-### 積立ロジック（`allot()` / `plan()`）
+### 積立の振り分け（Monthly Plan）は外した
 
-- **売らない。** 買い増しだけで比率を目標に寄せる
-- **目標を決めたコインにだけ**、足りない分の大きさで配分する（目標を決めていないコインには回さない）
-- 1,000円単位で振り分ける（端数は小数部の大きい順）
-- `allot(v, total, amount)` が本体。`v` はコインのキーごとの今の金額（`vmapOf(sn)`）。`etaMonths()` も `allot()` で月ごとに試算する
+2026-12-13 にユーザーの希望で、Plan タブの Monthly Plan（積立額の振り分け・`allot()` / `plan()` / `etaMonths()`）と Cost & P/L を外した。いくら買ったか・元本は別で管理しているため。タブは **Buys** になり、中身は Add Buy と Buy Log だけ。`S.monthly` は残っているが使っていない。**勝手に戻さないこと**
 
 ---
 
@@ -122,7 +120,7 @@ cur           'jpy' | 'usd' 表示通貨。USD換算は BTC の usd/jpy 比か�
 sort          'value'（金額順）| 'fixed'（決め打ちの順）
 interval      自動更新の間隔（分）。0 でしない。許すのは 0/5/10/30/60 だけ。
               開いている間は30秒ごとに見て、この間隔がたっていれば取り直す。戻ってきたときは1分たっていれば取り直す（0 ならどちらもしない）
-buys          買った記録（Plan の Add Buy）[{d, k, yen, q, gq, px, cur, fee, feeIn, send, fx, w}]。k は btc/eth/link/o:<id>
+buys          買った記録（Buys タブの Add Buy）[{d, k, yen, q, gq, px, cur, fee, feeIn, send, fx, w}]。k は btc/eth/link/o:<id>
               yen = 払った額（約定金額＋取引手数料）を円にしたもの＝元本。q = ウォレットに届く枚数（gq − 枚数で引かれた取引手数料 − 送金手数料）
               gq 買った枚数 / px 1枚の約定価格（cur の通貨）/ cur 'usd'|'jpy' / fee 取引手数料 / feeIn 'cur'（通貨で払った）|'coin'（枚数で引かれた）
               send 送金手数料（枚数）/ fx 1ドルの円（USDのときだけ）
@@ -135,6 +133,8 @@ gone          画面から消した組み込みコインの id
 addrName      {アドレス: 名前}。アドレスごとの覚え書き
 maskAddr      設定のアドレス欄を●で伏せるか
 bkAt          最後にバックアップした時刻
+bkNag         30日バックアップしていないときに Assets で知らせるか（既定 true。お知らせの「もう出さない」で false、設定の Backup で戻せる）
+bkSnooze      お知らせの「あとで」を押した時刻（そこから30日は出さない）
 lock          画面ロック {salt, hash, wa, waOk}。未設定なら null。waOk は、登録したパスキーをこの端末で一度でも呼び出せた時刻
 pcoin, pdays  価格グラフで見ているコインと期間（pdays は 1 / 7 / 30 / 90 / 180 / 365 のどれか。既定 30）
 pxTip         一度でも横スワイプしたら true。以後チャート下の案内を出さない
@@ -148,8 +148,9 @@ total  その日の総資産（円）
 r      {btc, eth, link, other} 比率
 q      {btc, eth, link} 枚数
 sl     その日の stLINK 残高（自分の実績年率の計算に使う）
-sq     {eth, sol, trx} その日のステーク枚数（Rewards の累計に使う）
-px     {eth, link, sol, trx} その日の価格（円）。報酬を受け取った日の時価で円にするのに使う。これを足す前の記録には無い
+c      {'o:<id>': 比率} その他のコインごとの比率。Trend をコインごとに出すのに使う。これを足す前の記録には無い（Trend では「その他」にまとめて出す）
+sq     {eth, sol, trx, near, atom} その日のステーク枚数（Rewards の累計に使う。near・atom は自分で足したチェーンの分）
+px     {eth, link, sol, trx, near, …} その日の価格（円）。報酬を受け取った日の時価で円にするのに使う。これを足す前の記録には無い
 at     記録した時刻
 ```
 
@@ -240,7 +241,6 @@ refresh(byUser)  全部まとめて実行 → recordToday() → render()。自�
 fromRaw(raw, dec)  16進/数値の生残高を小数に（decimals対応）
 VALID / oAddr / isAuto   チェーンごとのアドレス検証と、自動取得するかの判定
 snapshot()     今の枚数・金額・比率を計算
-allot() / plan()  積立の振り分け計算（目標を決めたコインだけ）
 coinInfo(k, sn) コインのキーから {sym, col, q, v, px, …}。allKeys() / symOf() / colOf() / decOf()
 tgtOf(k) / tgtKeys() / tgtSum() / catT()  目標（S.tgt）。catT() は Trend 用に4分類へ束ねる。決めていなければ null
 recordToday()  その日の記録を upsert
@@ -270,14 +270,16 @@ periods(sn)    1W / 1M / YTD / 最高値からの下落。窓の6割に満たな
 costOf(k)      元本と記録上の枚数（openCost + buys）
 costView(k, sn) 元本・ウォレットの枚数・平均取得単価・損益・記録とのずれ（gap）
 dupManual(k)   以前の「手入力にも足す」で足した枚数が manual に残っていそうなら、その枚数
-bf / bCalc() / bPreview() / renderBuyForm() / bOpen(o) / bSave() / bReset()  Plan の Add Buy（買った記録の入力と直し）
+bf / bCalc() / bPreview() / renderBuyForm() / bOpen(o) / bSave() / bReset()  Buys の Add Buy（買った記録の入力と直し）
+renderPlan() / renderBuyLog()  Buys タブ（Add Buy と Buy Log だけ）
+shareC(sn) / hShare(h) / trendKeys(H) / tSym / tCol  Trend をコインごとに出す。記録の c を読み、無い古い記録は「その他」にまとめる
+stkChains()    自分で足したコインのうちステークを数えるもの（CHAINS の stake:true＝NEAR・ATOM）。Stake の行と Rewards に足す
 watchWallet(keys) 取得のあと、ウォレットの BTC・ETH（ステーク込み）・LINK（stLINK込み）が増えていたら S.wnew に入れる
 wnewHtml()     S.wnew を Assets のお知らせにする（記録する → Add Buy を開く／買った分ではない）
-etaMonths(sn)  いまのペースで目標比率に入るまでの月数（最大600か月で打ち切り）
 yearly()       年ごとの {start, end, inv, diff, gain, days}
 rewardsOf(get) ステークで増えた枚数の累計。1日あたり0.3%以内の増加だけ足す
 vsTarget()     ずっと目標比率だった場合との差。期間中の積立を実績から引いて比べる
-stackChart()   4分類を積み上げた面グラフ
+stackChart(svg, H, K)  コインごとに積み上げた面グラフ
 fetchChart(id, days)  CoinGecko の market_chart → だめなら Coinbase（cbCandles）。約90点に間引いてキャッシュ
 fetchKiln(a)   ETHステーク分（Kiln の持分トークン）を探して合計する
 ethStaked() / solStaked()  ステーク中の枚数。自動で取れていればそれ、無ければ手入力
@@ -298,12 +300,12 @@ buzz(n) / tick()  振動（下記）
 画面は5タブ：Assets `home` / Plan `plan` / Stake `stake` / Trend `hist` / Settings `set`
 
 - Assets：Allocation（**コインごとの割合が主役**。輪と1コイン1行、下に「目標との差」）/ Unit Prices（1枚あたりの値段。行をタップするとチャート画面へ。**この並びがそのままチャート画面の横スワイプの順番になる**）
-- Plan：Monthly Plan（振り分け。目標が無ければ案内だけ）/ Add Buy（買った記録の入力）/ Cost & P/L（元本・評価額・平均取得単価。BTC・ETH・LINK と、買った記録のあるコイン）/ Buy Log（タップで Add Buy で直す）
+- Buys（id は今までどおり `plan`）：Add Buy（買った記録の入力）/ Buy Log（タップで Add Buy で直す）
   - **Add Buy は取引所の約定をそのまま打ってもらう**（ユーザーの希望。見積もりより正確なため）：約定日・コイン（全コイン）・払った通貨（USD / JPY）・買った枚数・1枚の約定価格・取引手数料（通貨か枚数か選ぶ）・送金手数料（枚数）・その日の1ドル（USDのとき。既定は今のレート）・「まだウォレットに届いていない」
   - 下に「払った額（元本）・ウォレットに届く枚数・取得単価（手数料込み）」をその場で出す。今日より先の日付・届く枚数が0以下は断る
-  - Monthly Plan の各行の「買ったら記録 ›」とお知らせの「記録する」は、コイン（と枚数・日付）を入れて Add Buy を開く。お知らせから開いたときは保存した時点でお知らせを消し、「届いていない」は出さない
+  - お知らせの「記録する」は、コインと枚数・日付を入れて Add Buy を開く。お知らせから開いたときは保存した時点でお知らせを消し、「届いていない」は出さない
 - Stake：Staking（1年で増える見込みの合計と、1銘柄1行。タップで何年後の枚数・グラフ・年率の出どころ・年率の上書きが開く）/ Rewards（ステークで増えた枚数と、増えた日の時価での円換算。年ごとの合計と申告用CSV）
-- Trend：Trend（推移・Share / Value / Stack、30D / 90D / All / 月末）/ vs Target / Yearly
+- Trend：Trend（推移・Share / Value / Stack、30D / 90D / All / 月末。**Share と Stack と一覧はコインごと**。点線はコインごとの目標）/ vs Target / Yearly
 - Settings：4つのカテゴリ（`<details class="grp">`）に畳んである。**既定は全部閉じている**
   - `#g-hold` **Holdings** — Wallets / Manual Entry / Other Coins
   - `#g-plan` **Strategy** — Target Mix / Cost Basis
@@ -333,7 +335,8 @@ buzz(n) / tick()  振動（下記）
 - CoinGecko が休み中（`cgHold`）は Coinbase から取る。Coinbase に無いコイン（TRX・NAORIS）だけは待って、明けたら自動で取りにいく
 - **キャッシュが古くなっていたら、出したまま裏で取り直す**（`chartTtl()`）。取れなかった組み合わせは `pxFail` に時刻を控えて60秒は再試行しない。**これを外すと、取得に失敗したときに取りにいき続ける**（`renderPrice()` → `fetchChart()` 失敗 → `renderPrice()` の輪になる）
 
-ステークタブは4つ：ETH（`ethStaked()`・自動、取れなければ手入力）/ stLINK（`C.bal.stlink`・自動）/ SOL（`solStaked()`・自動、取れなければ手入力）/ TRX（`C.bal.staked.TRX`・自動）
+ステークタブは4つ：ETH（`ethStaked()`・自動、取れなければ手入力）/ stLINK（`C.bal.stlink`・自動）/ SOL（`solStaked()`・自動、取れなければ手入力）/ TRX（`C.bal.staked.TRX`・自動）。
+これに、自分で足した NEAR・ATOM（`stkChains()`）を持っていれば足す。枚数は `CHAINS` の `bal()` が `{sum, staked}` を返し、`C.bal.staked[記号]` に入る。年率は NEAR だけ DefiLlama の NEAR のリキッドステーキング（今は rNEAR だけ）で目安を出す。ATOM は公開の年率が無いので「—」（上書きできる）。ATOM の報酬は受け取るまで委任額に入らないので Rewards には出ない
 
 **描くのは今見ている画面だけ**（`render()` → `paint()`）。ほかの画面は `dirty` に入れておき、手が空いたら `prepaint()` が裏で1つずつ描く（タブを押した瞬間に描かずに済むように）。
 **見ていない画面は `display:none` ではなく `content-visibility:hidden` で隠している**（対応していない端末だけ `display:none`）。中身の配置を覚えたままにできるので、タブの切り替えで配置を計算し直さない（測ると 30ms → 4ms）。`prepaint()` は描いたあと中の要素の位置を1回読んで、配置を先に済ませておく。
@@ -414,7 +417,7 @@ Assets の行はタップで内訳が開く（開閉状態は `openRow`。保存
 - **オフライン（`sw.js`）** — ネット優先・失敗したらキャッシュ。「開き直せば最新になる」性質を保つため、キャッシュ優先にはしない。**外部API とフォントは素通し**（オリジンが違うものには触らない）。ページは `?xxx` を外して1つだけ入れる
 - **保存の失敗（`saveFail`）** — `save()` が localStorage に書けなかったら（空き容量不足など）、Assets のいちばん上に「保存できませんでした。バックアップを取って」と出す。次に書けたら消す
 - **`navigator.storage.persist()`** — 起動時に1回だけ頼む。iOSの7日ルールはホーム画面アプリなら対象外だが、容量が逼迫したときの削除は別なので、これが効いていると安心
-- **バックアップ** — ファイル保存・読み込み・CSV書き出し。iPhoneでは `saveFile()` が共有シートを出す（`a.download` だとホーム画面アプリでは中身が開くだけで保存しにくいため）。共有シートを閉じたら（`AbortError`）バックアップしたことにしない。CSV は Excel 向けに `﻿`（BOM）を先頭に付ける。30日バックアップしていないと Assets に催促が出る
+- **バックアップ** — ファイル保存・読み込み・CSV書き出し。iPhoneでは `saveFile()` が共有シートを出す（`a.download` だとホーム画面アプリでは中身が開くだけで保存しにくいため）。共有シートを閉じたら（`AbortError`）バックアップしたことにしない。CSV は Excel 向けに `﻿`（BOM）を先頭に付ける。30日バックアップしていないと Assets に催促が出る（「あとで」で30日黙る・「もう出さない」で消える。設定の Backup のチェックで戻せる）
 - **画面ロック（`S.lock`）** — 暗証番号は `SHA-256(salt + ':' + pin)` だけ保存する。Face ID / Touch ID は WebAuthn のプラットフォーム認証器で、**署名の検証はしていない**（サーバがないため）。あくまで端末の持ち主確認で、暗号の鍵ではない。**暗証番号は常に使えるままにしておくこと**（生体が使えない端末で開けなくなる）
   - `.lockv` は `display:grid` なので、`[hidden]` を効かせるために `.lockv[hidden]{display:none}` が要る。消すとロック解除後も画面が残る
   - 5分以上アプリを離れて戻ると、もう一度聞く。ロック中は取り直しを見送るので、開けた時点で古ければ（1分超）すぐ取り直す
@@ -509,7 +512,7 @@ Assets の行はタップで内訳が開く（開閉状態は `openRow`。保存
 5. ブラウザのコンソールにエラーが出ていない
 6. localStorage が空の初期状態で、5タブすべてが壊れずに開く
 7. 古い `triad.v1` が残っている状態でも `migrate()` が吸収する
-8. 積立ロジック（売らない・1,000円単位・目標を決めたコインだけ）が変わっていない。目標なしでも全画面が使える
+8. 目標なしでも全画面が使える
 9. **ライトとダークの両方**で見た（色を直書きしていないか）
 10. `sw.js` を変えたら、キャッシュ名 `CACHE` を上げたか（上げないと古いファイルが残る）
 11. 画面ロックを掛けた状態で開き直して、暗証番号で開けることを確かめた（開けなくなると詰む）

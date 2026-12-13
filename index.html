@@ -308,22 +308,9 @@ html.pxscrub .pxtip{opacity:0}
 .blrow2.ed{background:var(--paper);border-radius:12px;padding-left:10px;padding-right:10px}
 </style>
 <section class="view" id="v-plan">
-  <div class="card">
-    <h2>Monthly Plan</h2>
-    <p class="lead">目標を決めたコインのうち、足りないものに多く回します（売りません）。目標を決めていないコインには回しません。</p>
-    <div class="amt"><span>¥</span><input id="monthly" inputmode="numeric" class="num" aria-label="今月の積立額（円）"></div>
-    <div class="step">
-      <button class="btn sm" data-amt="-10000">−1万</button><button class="btn sm" data-amt="-1000">−1千</button>
-      <button class="btn sm" data-amt="1000">＋1千</button><button class="btn sm" data-amt="10000">＋1万</button>
-    </div>
-    <div class="buy" id="buy"></div>
-    <div class="after" id="after"></div>
-    <p class="note">1,000円単位に丸めています。ドルと枚数は今の価格での目安です。取引所で買ったら、下の Add Buy に約定の内容を入れてください。</p>
-    <p class="note" id="eta"></p>
-  </div>
   <div class="card" id="bcard">
     <h2>Add Buy</h2>
-    <p class="lead">取引所の約定履歴を見ながら、そのまま入れてください。払った額が元本になり、ウォレットに届く枚数と平均取得単価をここで出します。</p>
+    <p class="lead">取引所の約定履歴を見ながら、そのまま入れてください。手数料を引いて、ウォレットに届く枚数をここで出します。</p>
     <div id="bFrom"></div>
     <div class="grid2">
       <div class="field"><label for="bDate">約定日</label><input id="bDate" type="date"></div>
@@ -343,11 +330,6 @@ html.pxscrub .pxtip{opacity:0}
     <div class="bprev" id="bPrev"></div>
     <div class="step"><button class="btn dark" id="bSave">記録する</button><button class="btn" id="bCancel" hidden>やめる</button></div>
     <p class="err" id="bErr" role="alert"></p>
-  </div>
-  <div class="card">
-    <h2>Cost &amp; P/L</h2>
-    <p class="lead">「買った」で記録した分と、設定の Cost Basis に入れた分を足したものが投資元本です。損益は、それと今の評価額の差です。枚数はウォレットの実際の枚数で数えるので、送金手数料で減った分も平均取得単価に入ります。</p>
-    <div id="pl"></div>
   </div>
   <div class="card">
     <h2>Buy Log</h2>
@@ -552,7 +534,7 @@ textarea{min-height:96px;font-size:13px}
       <section class="sub">
 
       <h3>Target Mix</h3>
-      <p class="lead">目標にしたいコインにだけ、総資産に占める % を入れます。空のコインは目標なしで、積立では買い足しません。全部空でも使えます（そのときは Plan の振り分けが出ないだけです）。コインは Holdings の Other Coins で増やせます。</p>
+      <p class="lead">目標にしたいコインにだけ、総資産に占める % を入れます。空のコインは目標なしです。全部空でも使えます。決めたコインは、Assets と Trend に目標との差と目標の線が出ます。コインは Holdings の Other Coins で増やせます。</p>
       <div id="tgts"></div>
       <div class="sum" id="tSum"></div>
       <div class="step"><button class="btn sm" id="tClear">目標をすべて外す</button></div>
@@ -560,7 +542,7 @@ textarea{min-height:96px;font-size:13px}
       <section class="sub">
 
       <h3>Cost Basis</h3>
-      <p class="lead">「買った」で記録を付け始める前から持っていた分の、合計いくら払って何枚になったかを入れてください。ここを入れると、Plan の損益と平均取得単価が正しくなります。分からなければ空のままで構いません。</p>
+      <p class="lead">「買った」で記録を付け始める前から持っていた分の、合計いくら払って何枚になったかを入れてください。ここを入れると、チャート画面の平均取得単価と損益が正しくなります。分からなければ空のままで構いません。</p>
       <div class="grid2">
         <div class="field"><label for="ocBtcY">BTC 元本（円）</label><input id="ocBtcY" inputmode="numeric"></div>
         <div class="field"><label for="ocBtcQ">BTC 枚数</label><input id="ocBtcQ" inputmode="decimal"></div>
@@ -613,6 +595,7 @@ textarea{min-height:96px;font-size:13px}
       </div>
       <input type="file" id="fileIn" accept=".json,application/json" style="position:absolute;left:-9999px;width:1px;height:1px">
       <p class="note" id="bkAt"></p>
+      <label class="chk"><input type="checkbox" id="bkNag"><span>30日バックアップしていないとき、Assets で知らせる</span></label>
       <details style="margin-top:14px">
         <summary style="font-size:13px;color:var(--mute);cursor:pointer;min-height:36px">文字でやりとりする（コピペ）</summary>
         <div class="step"><button class="btn sm" id="copyBtn">コピー</button><button class="btn sm" id="impBtn">貼り付けた文字を読み込む</button></div>
@@ -742,7 +725,7 @@ input,textarea{-webkit-user-select:text;user-select:text}
 </style>
 <div class="tabs"><nav>
   <button class="on" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>Assets</button>
-  <button data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4v16M5 11l7-7 7 7"/></svg>Plan</button>
+  <button data-v="plan"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 4v16M5 11l7-7 7 7"/></svg>Buys</button>
   <button data-v="stake"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19c4-1 6-5 8-9s4-6 8-6"/><path d="M4 19h16"/></svg>Stake</button>
   <button data-v="hist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 19V5M4 19h16M8 15l4-4 3 3 5-6"/></svg>Trend</button>
   <button data-v="set"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Settings</button>
@@ -784,9 +767,11 @@ async function nearQ(params) {
   }
   throw last || new Error('NEAR');
 }
+/* 手元の分＋ステーク中の分。ステーク中の分は Stake タブに出すので分けて返す */
 async function nearBal(a) {
   const acc = await nearQ({request_type:'view_account', finality:'final', account_id:a});
-  let sum = acc ? fromRaw(String(acc.amount || '0'), 24) : 0;
+  const sum = acc ? fromRaw(String(acc.amount || '0'), 24) : 0;
+  let staked = 0;
   /* ステーク中の分は、預けた先（ステーキングプール）ごとに持っている。預け先の一覧は FastNEAR に聞く */
   const j = await getJSON('https://api.fastnear.com/v1/account/' + encodeURIComponent(a) + '/staking');
   const pools = (Array.isArray(j && j.pools) ? j.pools : []).map(p => p && p.pool_id).filter(p => typeof p === 'string').slice(0, 20);
@@ -794,8 +779,8 @@ async function nearBal(a) {
   const got = await Promise.all(pools.map(p => nearQ({request_type:'call_function', finality:'final', account_id:p,
     method_name:'get_account_total_balance', args_base64:args}).catch(() => null)));
   if (got.some(r => !r)) throw new Error('NEAR stake');
-  got.forEach(r => { if (Array.isArray(r.result)) sum += fromRaw(String(JSON.parse(String.fromCharCode(...r.result)) || '0'), 24); });
-  return sum;
+  got.forEach(r => { if (Array.isArray(r.result)) staked += fromRaw(String(JSON.parse(String.fromCharCode(...r.result)) || '0'), 24); });
+  return {sum:sum + staked, staked};
 }
 const COSMOS = 'https://cosmos-rest.publicnode.com/cosmos/';
 const evmBal = rpcUrl => async a => {
@@ -806,7 +791,7 @@ const evmBal = rpcUrl => async a => {
 const EVM_RE = /^0x[0-9a-fA-F]{40}$/;
 const CHAINS = {
   near:{name:'NEAR', id:'near', sym:'NEAR', ph:'例 name.near', re:/^(?=.{2,64}$)([a-z0-9]+[-_.])*[a-z0-9]+$/,
-    hint:'name.near のような名前か、英小文字と数字64文字です', bal:nearBal},
+    hint:'name.near のような名前か、英小文字と数字64文字です', bal:nearBal, stake:true},
   xrp:{name:'XRP Ledger', id:'ripple', sym:'XRP', ph:'r…', re:/^r[1-9A-Za-z]{24,34}$/, hint:'r で始まる25〜35文字です',
     bal:async a => {
       const j = await postJSON('https://xrplcluster.com', {method:'account_info', params:[{account:a, ledger_index:'validated'}]});
@@ -829,8 +814,9 @@ const CHAINS = {
       const [b, d] = await Promise.all([getJSON(COSMOS + 'bank/v1beta1/balances/' + a), getJSON(COSMOS + 'staking/v1beta1/delegations/' + a)]);
       if (!Array.isArray(b && b.balances) || !Array.isArray(d && d.delegation_responses)) throw new Error('ATOM');
       const ua = x => x && x.denom === 'uatom' ? +x.amount || 0 : 0;
-      return (b.balances.reduce((s, x) => s + ua(x), 0) + d.delegation_responses.reduce((s, r) => s + ua(r && r.balance), 0)) / 1e6;
-    }},
+      const st = d.delegation_responses.reduce((s, r) => s + ua(r && r.balance), 0) / 1e6;
+      return {sum:b.balances.reduce((s, x) => s + ua(x), 0) / 1e6 + st, staked:st};
+    }, stake:true},
   apt:{name:'Aptos', id:'aptos', sym:'APT', ph:'0x…', re:/^0x[0-9a-fA-F]{1,64}$/, hint:'0x で始まります',
     bal:async a => {
       try { return (+(await getJSON('https://fullnode.mainnet.aptoslabs.com/v1/accounts/' + a + '/balance/0x1::aptos_coin::AptosCoin')) || 0) / 1e8; }
@@ -877,6 +863,7 @@ const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
   wq:{}, wnew:[],  /* ウォレットの枚数の見張り（基準）と、記録を勧めている増えた分 */
   addrName:{},           /* アドレスごとの名前 {アドレス: '名前'} */
   bkAt:0,                /* 最後にバックアップした時刻 */
+  bkNag:true, bkSnooze:0, /* バックアップの催促を出すか / 「あとで」を押した時刻 */
   lock:null};            /* 画面ロック {salt, hash, wa:資格情報ID} */
 
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ? Object.assign(structuredClone(d), v) : structuredClone(d); } catch(e) { return structuredClone(d); } };
@@ -1010,6 +997,7 @@ function migrate() {
   /* チャート画面はタブではないので覚えない。開き直したら Assets から */
   if (!['home', 'plan', 'stake', 'hist', 'set'].includes(S.view)) S.view = 'home';
   S.bkAt = +S.bkAt || 0;
+  S.bkNag = S.bkNag !== false; S.bkSnooze = +S.bkSnooze || 0;
   if (S.lock && !(S.lock.salt && S.lock.hash)) S.lock = null;
   /* 記録にステーク枚数が無い古い行でも落ちないように */
   S.history.forEach(h => { if (!h.sq || typeof h.sq !== 'object') h.sq = {}; });
@@ -1200,7 +1188,9 @@ async function fetchBtc() {
   C.bal.btc = sum; C.t.btc = Date.now();
 }
 async function fetchApr() {
-  if (C.t.apr && Date.now() - C.t.apr < 12 * 3600e3 && C.apr.eth && C.apr.link && C.apr.sol && C.apr.trx) return 'fresh';
+  /* NEAR のステークがあるのに、まだ年率を探していなければ取り直す（見つからなかったときは src.near が '' になる） */
+  const wantN = stkChains().some(o => o.chain === 'near');
+  if (C.t.apr && Date.now() - C.t.apr < 12 * 3600e3 && C.apr.eth && C.apr.link && C.apr.sol && C.apr.trx && (!wantN || C.apr.src.near != null)) return 'fresh';
   let got = 0;
   try {
     const j = await getJSON('https://eth-api.lido.fi/v1/protocol/steth/apr/sma');
@@ -1225,6 +1215,14 @@ async function fetchApr() {
       const mid = ls.length % 2 ? ls[(ls.length - 1) / 2] : (ls[ls.length / 2 - 1] + ls[ls.length / 2]) / 2;
       C.apr.sol = mid; C.apr.src.sol = 'DefiLlama（Solanaのリキッドステーキング' + ls.length + '件の中央値）'; got++;
     }
+    /* NEAR も公開APIがないので、NEAR のリキッドステーキング（rNEAR・LiNEAR・stNEAR など）の中央値を目安にする */
+    const ln = pools.filter(p => /^near$/i.test(p.chain || '') && (p.tvlUsd || 0) > 1e6 && p.apy > 0 && p.apy < 30 &&
+      /^(RNEAR|LINEAR|STNEAR|NEARX)$/i.test(p.symbol || '')).sort((a, b) => a.apy - b.apy);
+    if (ln.length) {
+      const m = ln.map(p => p.apy);
+      C.apr.near = m.length % 2 ? m[(m.length - 1) / 2] : (m[m.length / 2 - 1] + m[m.length / 2]) / 2;
+      C.apr.src.near = 'DefiLlama（' + (ln.length === 1 ? ln[0].symbol + ' の年率' : 'NEARのリキッドステーキング' + ln.length + '件の中央値') + '。手数料ぶん直接ステークより少し低めの目安です）';
+    } else if (wantN) C.apr.src.near = '';
   } catch(e) {}
   try {
     /* TRONはネットワーク全体の投票報酬から計算する。1ブロック3秒＝1日28,800ブロックで、
@@ -1341,7 +1339,8 @@ async function fetchOthers() {
     }
     const X = CHAINS[o.chain];
     for (const a of oAddrs(o)) {
-      if (X) { sum += await X.bal(a); continue; }
+      /* bal() は枚数か {sum, staked}（ステークできるチェーン） */
+      if (X) { const r = await X.bal(a); if (r && typeof r === 'object') { sum += r.sum; staked += r.staked; } else sum += r; continue; }
       if (o.chain === 'erc20') {
         sum += fromRaw(await rpc('eth_call', [{to:o.contract, data:balData(a)}, 'latest']), o.dec || 18);
       } else if (o.chain === 'avax') {
@@ -1363,7 +1362,7 @@ async function fetchOthers() {
       }
     }
     C.bal.other[o.sym] = sum;
-    if (o.chain === 'trx') C.bal.staked.TRX = staked;
+    if (o.chain === 'trx' || (X && X.stake)) C.bal.staked[o.chain === 'trx' ? 'TRX' : o.sym] = staked;
   }));
   C.t.other = Date.now();
   const bad = targets.filter((o, i) => res[i].status === 'rejected').map(o => o.sym);
@@ -1373,7 +1372,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-13c';
+const BUILD = '2026-12-13d';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1493,7 +1492,7 @@ function watchWallet(keys) {
 function wnewHtml() {
   return S.wnew.map((x, i) => {
     const c = MAIN.find(m => m.k === x.k), d = new Date(x.at);
-    return `<div class="notice">${esc(c.sym)} がウォレットで ${esc(qty(x.q, x.k === 'link' ? 2 : 6))} ${esc(c.sym)} 増えました（${d.getMonth() + 1}/${d.getDate()}、いまの価格で約 ${mny(x.yen)}）。取引所で買った分なら、約定の内容を記録すると元本と損益に入ります。
+    return `<div class="notice">${esc(c.sym)} がウォレットで ${esc(qty(x.q, x.k === 'link' ? 2 : 6))} ${esc(c.sym)} 増えました（${d.getMonth() + 1}/${d.getDate()}、いまの価格で約 ${mny(x.yen)}）。取引所で買った分なら、約定の内容を Buys に記録しておけます。
       <div class="step"><button class="btn sm dark" data-wnok="${i}">記録する</button><button class="btn sm" data-wnno="${i}">買った分ではない</button></div></div>`;
   }).join('');
 }
@@ -1525,33 +1524,6 @@ function snapshot() {
   return {q, v, r, total, usdTotal, others,
     px:{btc:px('bitcoin'), eth:px('ethereum'), link:px('chainlink'), sol:px('solana'), trx:px('tron')}};
 }
-/* 目標の振り分け。目標を決めたコインだけに、足りない分の大きさで 1,000円単位に分ける（売らない）。
-   v はコインのキーごとの今の金額、total は総資産 */
-function allot(v, total, amount) {
-  const A = Math.max(0, Math.floor(num(amount) / 1000) * 1000);
-  const K = tgtKeys(), T = {}; K.forEach(k => T[k] = tgtOf(k));
-  const tm = K.reduce((a, k) => a + T[k], 0), newT = total + A;
-  const need = {}; K.forEach(k => need[k] = Math.max(0, T[k] / 100 * newT - (v[k] || 0)));
-  const sumNeed = K.reduce((a, k) => a + need[k], 0);
-  /* 目標が全部0（＝決めていない）なら、振り分ける先が無い（割り算で NaN にしない） */
-  const share = k => tm > 0 ? T[k] / tm : 0;
-  const raw = {}; K.forEach(k => raw[k] = sumNeed >= A ? (sumNeed ? A * need[k] / sumNeed : A * share(k)) : need[k] + (A - sumNeed) * share(k));
-  const out = {}, parts = K.map(k => ({k, f:raw[k] / 1000}));
-  parts.forEach(p => out[p.k] = Math.floor(p.f));
-  let left = tm > 0 ? A / 1000 - parts.reduce((a, p) => a + out[p.k], 0) : 0;
-  parts.sort((a, b) => (b.f % 1) - (a.f % 1)).forEach(p => { if (left > 0) { out[p.k]++; left--; } });
-  K.forEach(k => out[k] *= 1000);
-  return {A, K, out, spent:K.reduce((a, k) => a + out[k], 0)};
-}
-const vmapOf = sn => { const v = {}; MAIN.forEach(c => v[c.k] = sn.v[c.k]); (sn.others || []).forEach(o => v['o:' + o.id] = o.v); return v; };
-function plan(sn, amount) {
-  const v = vmapOf(sn), p = allot(v, sn.total, amount);
-  /* 分母は実際に振り分けた分だけ足す（振り分け先が無いときに比率の合計が100%を割らないように） */
-  const t2 = sn.total + p.spent, r2 = {};
-  Object.keys(v).forEach(k => r2[k] = t2 ? (v[k] + (p.out[k] || 0)) / t2 : 0);
-  return {...p, r2};
-}
-
 /* 投資元本（Cost Basis + 買った記録）。
    記録していない昔の買い物は入らないので、設定の openCost で足してもらう */
 function costOf(k) {
@@ -1577,21 +1549,6 @@ function dupManual(k) {
   const m = num(S.manual[k]), bq = S.buys.filter(b => b.k === k).reduce((s, b) => s + b.q, 0);
   const wal = k === 'btc' ? C.bal.btc : k === 'eth' ? C.bal.eth + ethStaked() : linkWal();
   return m > 0 && bq > 0 && wal > 0 && m <= bq * 1.02 ? m : 0;
-}
-/* 今の積立額を続けたとき、BTC・ETH・LINKが目標比率に収まるまで何ヶ月か。
-   価格は今のまま変わらないものとして数える（あくまで目安） */
-function etaMonths(sn) {
-  const K = tgtKeys();
-  if (!sn.total || !(S.monthly >= 1000) || !K.length) return null;
-  const v = vmapOf(sn); let tot = sn.total;
-  for (let m = 1; m <= 600; m++) {
-    const p = allot(v, tot, S.monthly);
-    K.forEach(k => v[k] = (v[k] || 0) + p.out[k]);
-    tot += p.spent;
-    if (K.every(k => Math.abs((v[k] || 0) / tot * 100 - tgtOf(k)) <= 0.5)) return m;
-  }
-  /* 50年で届かなければ 600（画面は「50年以上かかります」）。null は「積立額が足りない／目標が無い」の意味に使っている */
-  return 600;
 }
 /* ---------- 買った記録（Add Buy） ----------
    取引所の約定内容をそのまま入れてもらう。払った額（約定金額＋取引手数料）が元本、
@@ -1639,7 +1596,7 @@ function bReset() {
   ['bQty', 'bPx', 'bFee', 'bSend'].forEach(id => $(id).value = '');
   $('bDate').value = dayKey(); $('bWait').checked = true; $('bErr').textContent = '';
 }
-/* 記録の入口：Plan の行・お知らせ・Buy Log の行から。フォームを埋めて、そこまでスクロールする */
+/* 記録の入口：お知らせ・Buy Log の行から。フォームを埋めて、そこまでスクロールする */
 function bOpen(o) {
   bReset();
   if (o.k) $('bCoin').value = o.k;
@@ -1656,7 +1613,7 @@ function bOpen(o) {
     } else { bf.cur = 'jpy'; bf.fee = 'cur'; $('bQty').value = +(+b.q).toFixed(8); $('bPx').value = b.q > 0 ? Math.round(b.yen / b.q) : ''; }
   }
   if (S.view !== 'plan') show('plan');
-  renderPlan(window._sn || snapshot());
+  renderPlan();
   setTimeout(() => { $('bcard').scrollIntoView({block:'start', behavior:'smooth'}); }, 60);
   setTimeout(() => { const t = $(o.edit != null ? 'bQty' : o.q ? 'bPx' : 'bQty'); if (t && matchMedia('(hover:hover)').matches) t.focus(); }, 420);
 }
@@ -1679,7 +1636,6 @@ function bSave() {
   const was = bf.edit >= 0;
   bReset(); save(); render(); buzz(1);
   er.textContent = '';
-  $('eta').textContent = '';
   $('bFrom').innerHTML = `<p class="note" style="margin-top:0;color:var(--ok)">${was ? '直しました。' : '記録しました。'}下の Buy Log に入っています。</p>`;
 }
 
@@ -1697,16 +1653,39 @@ function yearly() {
     return {y, start:first.total, end:last.total, inv, diff, gain:diff - inv, days:H.length};
   }).reverse();
 }
+/* その他のコインの、総資産に占める割合（記録の c）。Trend をコインごとに出すのに使う */
+const shareC = sn => { const c = {}; (sn.others || []).forEach(o => { if (o.v > 0 && sn.total) c['o:' + o.id] = +(o.v / sn.total).toFixed(4); }); return c; };
+/* 記録1日分のコインごとの割合。c が無い古い記録は、その他をまとめて 'other' にする */
+const hShare = h => {
+  const m = {btc:h.r.btc || 0, eth:h.r.eth || 0, link:h.r.link || 0};
+  if (h.c && typeof h.c === 'object') Object.keys(h.c).forEach(k => m[k] = +h.c[k] || 0);
+  else if (h.r.other > 0) m.other = h.r.other;
+  return m;
+};
+/* Trend に出すコインの並び：BTC・ETH・LINK、その他は今の割合の大きい順、最後に内訳の無い「その他」 */
+function trendKeys(H) {
+  const mx = {}, last = H.length ? hShare(H[H.length - 1]) : {};
+  H.forEach(h => { const m = hShare(h); Object.keys(m).forEach(k => { if (m[k] > (mx[k] || 0)) mx[k] = m[k]; }); });
+  const ks = Object.keys(mx).filter(k => mx[k] >= 0.0005);
+  const main = ['btc', 'eth', 'link'].filter(k => ks.includes(k));
+  const rest = ks.filter(k => !main.includes(k) && k !== 'other').sort((a, b) => (last[b] || 0) - (last[a] || 0) || mx[b] - mx[a]);
+  return main.concat(rest, ks.includes('other') ? ['other'] : []);
+}
+const tSym = k => k === 'other' ? 'その他' : symOf(k);
+const tCol = k => k === 'other' ? 'var(--other)' : colOf(k);
 function recordToday(sn) {
   if (!sn || !sn.total) return;
   const d = dayKey();
   const rec = {d, total:Math.round(sn.total),
     r:{btc:+sn.r.btc.toFixed(4), eth:+sn.r.eth.toFixed(4), link:+sn.r.link.toFixed(4), other:+sn.r.other.toFixed(4)},
     q:{btc:sn.q.btc, eth:sn.q.eth, link:sn.q.link}, sl:C.bal.stlink || 0,
+    c:shareC(sn),
     sq:{eth:ethStaked(), sol:solStaked(), trx:(C.bal.staked && C.bal.staked.TRX) || 0},
     /* その日の価格。ステーキング報酬を受け取った日の時価で円にするのに使う */
     px:{eth:sn.px.eth, link:sn.px.link, sol:sn.px.sol, trx:sn.px.trx},
     at:Date.now()};
+  /* 自分で足したチェーンのステーク分（NEAR など）も、報酬の計算のために残す */
+  stkChains().forEach(o => { rec.sq[o.chain] = (C.bal.staked && C.bal.staked[o.sym]) || 0; const x = sn.others.find(y => y.id === o.id); if (x && x.p) rec.px[o.chain] = x.p; });
   S.history = S.history.filter(h => h.d !== d).concat(rec).sort((a, b) => a.d < b.d ? -1 : 1);
   if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
   save();
@@ -1891,12 +1870,12 @@ function renderHome(sn) {
   /* 目標との差は、脇役として下に小さくまとめる。目標は決めなくてもよい */
   const K = tgtKeys(), ts = tgtSum();
   $('tgap').innerHTML = !K.length
-    ? `<p class="note" style="margin-top:0">目標は決めなくても使えます。決めると、ここに目標との差が、Plan に積立の振り分けが出ます。</p><div class="step"><button class="btn sm" data-go="set" data-open="g-plan">目標を決める</button></div>`
+    ? `<p class="note" style="margin-top:0">目標は決めなくても使えます。決めると、ここに目標との差が出ます。</p><div class="step"><button class="btn sm" data-go="set" data-open="g-plan">目標を決める</button></div>`
     : !has ? '' : `<div class="tgh">目標との差</div><div class="tgg">` + K.map(k => {
         const c = list.find(x => x.k === k) || {r:0}, g = (c.r - tgtOf(k) / 100) * 100;
         return `<div class="tgc"><span class="dot" style="background:${colOf(k)}"></span><span>${esc(symOf(k))}</span>` +
           `<span class="num">${pct(c.r)} / ${tgtOf(k)}%</span><span class="num" style="color:${Math.abs(g) < 1 ? 'var(--mute)' : g < 0 ? 'var(--warn)' : 'var(--ink)'}">${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}pt</span></div>`;
-      }).join('') + `</div>` + (ts < 100 ? `<p class="note">目標の合計は ${ts}% です。残りの ${100 - ts}% はどのコインにも決めていない分で、積立では買い足しません。</p>`
+      }).join('') + `</div>` + (ts < 100 ? `<p class="note">目標の合計は ${ts}% です。残りの ${100 - ts}% はどのコインにも決めていない分です。</p>`
         : ts > 100 ? `<p class="warn">目標の合計が ${ts}% で、100% を超えています。設定の Target Mix で見直してください。</p>` : '');
   renderUpx(sn);
 }
@@ -1920,58 +1899,11 @@ function renderUpx(sn) {
       }).join('') + (some24 ? '' : '<p class="pxnote">24時間の動きは、次に下に引いて更新したときから出ます。</p>')
     : '<p class="empty">価格を取得すると出ます。</p>';
 }
-function renderPlan(sn) {
-  const inp = $('monthly'); if (document.activeElement !== inp) inp.value = Number(S.monthly).toLocaleString('ja-JP');
+function renderPlan() {
   renderBuyForm();
-  if (!tgtKeys().length) {
-    $('buy').innerHTML = '<p class="empty">目標を決めていないので、振り分けは出していません。目標は好きなコインに決められます（決めなくても記録と損益は使えます）。</p><div class="step"><button class="btn sm" data-go="set" data-open="g-plan">目標を決める</button></div>';
-    $('after').innerHTML = ''; $('eta').textContent = ''; return;
-  }
-  const p = plan(sn, S.monthly);
-  if (!sn.total) { $('buy').innerHTML = '<p class="empty">価格と残高を取得すると、振り分けが出ます。</p>'; $('after').innerHTML = ''; $('eta').textContent = ''; return; }
-  /* 取引所ではドル建てで買うので、ドルの目安も添える（振り分けそのものは円の1,000円単位のまま） */
-  const fx = rate();
-  const K = p.K.slice().sort((a, b) => p.out[b] - p.out[a] || tgtOf(b) - tgtOf(a));
-  $('buy').innerHTML = K.map(k => { const c = coinInfo(k, sn) || {sym:symOf(k), px:0, col:colOf(k)}, y = p.out[k];
-    return `<div class="buyrow"><span class="dot" style="background:${c.col}"></span>
-    <div class="nm">${esc(c.sym)}<span class="tg num">目標 ${tgtOf(k)}%</span></div><div class="yen" style="${y > 0 ? '' : 'color:var(--faint)'}">${yen(y)}</div>
-    <div class="q num">${y > 0 ? (fx > 0 ? '約 ' + usd(y * fx) + ' ・ ' : '') + '約 ' + qty(c.px ? y / c.px : 0, decOf(k)) + ' ' + esc(c.sym) : '今月は足りています'}${y > 0 ? ` <button class="lnk" data-bnew="${esc(k)}">買ったら記録 ›</button>` : ''}</div></div>`; }).join('');
-  const cl = coinList(sn).filter(x => (p.r2[x.k] || 0) > 0);
-  $('after').innerHTML = '買ったあとの割合' +
-    `<div class="stack">${cl.map(x => `<span style="width:${p.r2[x.k] * 100}%;background:${x.col}"></span>`).join('')}</div>` +
-    K.map(k => `<span class="num">${esc(symOf(k))} ${pct(p.r2[k] || 0)}<i style="font-style:normal;color:var(--faint)">／${tgtOf(k)}%</i></span>`).join('　');
-  const m = etaMonths(sn);
-  $('eta').textContent = m == null
-    ? '目標に届くまでの見込みは、積立額を1,000円以上にすると出ます。'
-    : (m >= 600 ? 'この積立額だと、目標の割合に届くまでに50年以上かかります。' :
-       'このペースなら、あと約' + (m >= 24 ? Math.round(m / 12) + '年' : m + 'ヶ月') + 'で目標を決めたコインが目標の割合に収まります（価格が今のままの場合）。');
+  renderBuyLog();
 }
-function renderPL(sn) {
-  let tIn = 0, tNow = 0;
-  const gaps = {more:[], less:[], none:[]};
-  /* BTC・ETH・LINK と、買った記録のあるその他のコイン */
-  const keys = MAIN.map(c => c.k).concat([...new Set(S.buys.map(b => b.k).filter(k => k.indexOf('o:') === 0 && allKeys().includes(k)))]);
-  const rows = keys.map(k => {
-    const cv = costView(k, sn), c = {k, sym:symOf(k), px:(coinInfo(k, sn) || {}).px || 0};
-    tIn += cv.yen; tNow += cv.yen > 0 || MAIN.some(m => m.k === k) ? cv.now : 0;
-    if (cv.gap) gaps[cv.gap].push(c.sym);
-    return {c, ci:cv, now:cv.now, avg:cv.avg, pl:cv.pl};
-  });
-  const dup = MAIN.map(c => ({c, m:dupManual(c.k)})).filter(x => x.m > 0);
-  const tot = {pl:tNow - tIn, r:tIn ? (tNow - tIn) / tIn : 0};
-  const col = v => v >= 0 ? 'var(--ok)' : 'var(--warn)';
-  $('pl').innerHTML = (tIn > 0
-    ? `<div class="plrow"><div><div class="nm">合計</div></div><div class="big" style="color:${col(tot.pl)}">${esc(sign(tot.pl))}</div>
-        <div class="sub num">元本 ${mny(tIn)} → 評価額 ${mny(tNow)}　${tot.pl >= 0 ? '+' : '−'}${(Math.abs(tot.r) * 100).toFixed(1)}%</div></div>`
-    : '<p class="empty">まだ元本の記録がありません。上の Add Buy に買った内容を入れるか、設定の Cost Basis に今までの元本を入れてください。</p>') +
-    rows.filter(r => r.ci.yen > 0).map(r =>
-      `<div class="plrow"><div><div class="nm">${esc(r.c.sym)}</div></div>
-        <div class="big" style="color:${col(r.pl)}">${esc(sign(r.pl))}</div>
-        <div class="sub num">元本 ${mny(r.ci.yen)}　保有 ${qty(r.ci.q, decOf(r.c.k))} ${esc(r.c.sym)}　平均 ${r.avg > 0 ? mny(r.avg) : '—'}／${esc(r.c.sym)}　今 ${mny(r.c.px)}</div></div>`).join('') +
-    (tIn > 0 && gaps.more.length ? `<p class="warn">${esc(gaps.more.join('・'))} は、ウォレットの枚数が「買った」の記録より1割以上多いです。記録を付ける前から持っていた分があれば、${gaps.more.some(x => ['BTC', 'ETH', 'LINK'].includes(x)) ? '設定の Cost Basis（BTC・ETH・LINK）か、' : ''}Add Buy にその分を入れると損益が正確になります。</p>` : '') +
-    (tIn > 0 && gaps.less.length ? `<p class="note">${esc(gaps.less.join('・'))} は、ウォレットの枚数が「買った」の記録より1割以上少ないです。まだ取引所に置いている分は数えていないので、ウォレットに移すと揃います。</p>` : '') +
-    (tIn > 0 && gaps.none.length ? `<p class="note">${esc(gaps.none.join('・'))} は元本の記録がないので、合計の損益に評価額がそのまま入っています。設定の Cost Basis に入れてください。</p>` : '') +
-    dup.map(x => `<p class="warn">${esc(x.c.sym)} の手入力に ${esc(qty(x.m, x.c.k === 'link' ? 2 : 6))} ${esc(x.c.sym)} 入っています。以前の「手入力の枚数にも足す」で足した分なら、ウォレットに移したあと二重に数えています。設定の Manual Entry で 0 にしてください（取引所にまだ置いている分なら、そのままで大丈夫です）。</p>`).join('');
+function renderBuyLog() {
   $('buylist').innerHTML = S.buys.length
     ? S.buys.map((b, idx) => ({b, idx})).reverse().slice(0, 60).map(({b, idx}) => {
         const sym = symOf(b.k);
@@ -1986,7 +1918,7 @@ function renderPL(sn) {
           <div class="s num">${b.w ? '<b style="font-weight:500;color:var(--ink)">届くのを待っています</b> ・ ' : ''}${esc(det)}</div>
           <button class="del" data-delbuy="${idx}">取り消す</button></div>`;
       }).join('') + (S.buys.length > 60 ? `<p class="note">直近60件を表示しています（全${S.buys.length}件）。</p>` : '')
-    : '<p class="empty">まだありません。取引所で買ったら、上の Add Buy に入れると元本と損益が出るようになります。</p>';
+    : '<p class="empty">まだありません。取引所で買ったら、上の Add Buy に入れてください。</p>';
 }
 function lineChart(svg, series, opt) {
   /* 同じデータ・同じ大きさなら描き直さない。タブを開くたびに大きさの監視が呼ばれるため */
@@ -2034,11 +1966,12 @@ function lineChart(svg, series, opt) {
   svg._ro = new ResizeObserver(draw); svg._ro.observe(svg); draw();
 }
 /* 4分類を積み上げた面グラフ（金額） */
-function stackChart(svg, H) {
+function stackChart(svg, H, K) {
   svg._wh = '';
   const draw = () => {
     const W = svg.clientWidth, Hp = svg.clientHeight; if (!W) return;
-    if (svg._wh === W + 'x' + Hp) return; svg._wh = W + 'x' + Hp;
+    const sig = W + 'x' + Hp + '|' + H.length + '|' + K.join() + '|' + (H.length ? H[H.length - 1].total : 0);
+    if (svg._wh === sig) return; svg._wh = sig;
     const pl = 46, pr = 12, pt = 12, pb = 26, n = H.length;
     const hi = Math.max(1, ...H.map(h => h.total)) * 1.03;
     const X = i => pl + (n < 2 ? (W - pl - pr) / 2 : i * (W - pl - pr) / (n - 1));
@@ -2051,11 +1984,12 @@ function stackChart(svg, H) {
     const step = Math.max(1, Math.ceil(n / (W < 400 ? 4 : 7)));
     H.forEach((h, i) => { if ((i % step === 0 && n - 1 - i >= step * .6) || i === n - 1) s += `<text x="${X(i)}" y="${Hp - 6}" text-anchor="middle" font-size="11" fill="var(--mute)" font-family="Inter">${esc(dayLabel(h.d))}</text>`; });
     let base = H.map(() => 0);
-    KEYS.forEach(k => {
-      const top = H.map((h, i) => base[i] + h.total * (h.r[k] || 0));
+    const sh = H.map(hShare);
+    K.forEach(k => {
+      const top = H.map((h, i) => base[i] + h.total * (sh[i][k] || 0));
       const up = top.map((v, i) => (i ? 'L' : 'M') + X(i).toFixed(1) + ' ' + Y(v).toFixed(1)).join(' ');
       const dn = base.map((v, i) => 'L' + X(n - 1 - i).toFixed(1) + ' ' + Y(base[n - 1 - i]).toFixed(1)).join(' ');
-      s += `<path d="${up} ${dn}Z" fill="${COL[k]}" opacity=".8"/>`;
+      s += `<path d="${up} ${dn}Z" fill="${tCol(k)}" opacity=".8"/>`;
       base = top;
     });
     svg.innerHTML = s;
@@ -2102,6 +2036,8 @@ const openStk = new Set();   /* Stake の行の開閉。保存しない */
 let stkItems = [];
 /* ステーク中のSOL。アドレスから自動で取れていればそれを使い、手入力は使わない（二重に数えないため） */
 const solAuto = () => (C.bal.staked && C.bal.staked.SOL) || 0;
+/* 自分で足したコインのうち、ステークを数えられるチェーン（NEAR・ATOM）で、アドレスが入っているもの */
+const stkChains = () => S.others.filter(o => o.custom && CHAINS[o.chain] && CHAINS[o.chain].stake && isAuto(o));
 /* ETH も同じ。Trust Nodes（Kiln）の持分から取れていれば手入力は使わない */
 const ethAuto = () => (C.bal.staked && C.bal.staked.ETH) || 0;
 const ethStaked = () => ethAuto() > 0 ? ethAuto() : num(S.stakedEth);
@@ -2117,6 +2053,13 @@ function renderStake(sn) {
     {k:'sol', sym:'SOL', unit:'SOL', earn:'SOL', amt:solStaked(), px:sn.px.sol, dq:4, dk:2, dy:2, note:solAuto() > 0 ? 'ステーク用アカウントの残高（自動）' : 'Trust Walletでステーキング中（手入力）'},
     {k:'trx', sym:'TRX', unit:'TRX', earn:'TRX', amt:(C.bal.staked && C.bal.staked.TRX) || 0, px:sn.px.trx, dq:2, dk:0, dy:0, note:'Trust Walletでステーキング中（凍結分・自動）'}
   ];
+  /* NEAR・ATOM など。持っているか、ステークしているものだけ */
+  stkChains().forEach(o => {
+    const x = sn.others.find(y => y.id === o.id), amt = (C.bal.staked && C.bal.staked[o.sym]) || 0;
+    if (!(amt > 0) && !(x && x.q > 0)) return;
+    items.push({k:o.chain, sym:o.sym, unit:o.sym, earn:o.sym, amt, px:x ? x.p : 0, dq:2, dk:1, dy:2, col:ocol(o),
+      note:o.chain === 'near' ? 'ステーキングプールに預けている分（自動）' : '委任（デリゲート）している分（自動。報酬は受け取るまで入りません）'});
+  });
   stkItems = items;
   /* ステークしていなくても持っている分は出す */
   const hold = it => { const o = sn.others.find(x => x.sym === it.sym); return o ? o.q : 0; };
@@ -2132,7 +2075,7 @@ function renderStake(sn) {
     const op = openStk.has(it.k);
     const kv = apr && it.amt ? [1, 5, 10, 20].map(y => { const a = it.amt * Math.pow(1 + apr / 100, y); return `<div><div class="k">${y}年後</div><div class="v">${qty(a, it.dk)}</div><div class="y">+${qty(a - it.amt, it.dy)}</div></div>`; }).join('') : '';
     return `<div class="skrow" data-sk="${it.k}" role="button" tabindex="0" aria-expanded="${op}" aria-controls="skd-${it.k}">
-        <span class="dot" style="background:${SCOL[it.k]}"></span>
+        <span class="dot" style="background:${it.col || SCOL[it.k]}"></span>
         <div class="nm">${esc(it.sym)}<span class="chev" aria-hidden="true">▼</span></div>
         <div class="apr2">${apr ? apr.toFixed(2) : '—'}<small>%</small></div>
         <div class="q num">${it.amt ? esc(qty(it.amt, it.dq)) + ' ' + esc(it.unit) : hold(it) > 0 ? '保有 ' + esc(qty(hold(it), it.dq)) + ' ' + esc(it.unit) + '・ステーク中の分なし' : '枚数なし'}${gain ? '　1年で +' + esc(qty(gain, it.dq)) + ' ' + esc(it.earn) : ''}</div>
@@ -2153,7 +2096,7 @@ function drawStk(k) {
   const it = stkItems.find(x => x.k === k), el = $('sf-' + k); if (!it || !el) return;
   const apr = stkApr(it);
   const xs = [], ys = []; for (let y = 0; y <= 20; y++) { xs.push(y ? y + '年' : '今'); ys.push(it.amt * Math.pow(1 + apr / 100, y)); }
-  lineChart(el, [{y:ys, c:SCOL[it.k], fill:true}], {x:xs, fy:v => qty(v, it.dk), min:it.amt * .98});
+  lineChart(el, [{y:ys, c:it.col || SCOL[it.k], fill:true}], {x:xs, fy:v => qty(v, it.dk), min:it.amt * .98});
 }
 function renderHist() {
   const all = S.history.slice().sort((a, b) => dcmp(a.d, b.d));
@@ -2166,21 +2109,23 @@ function renderHist() {
   const svg = $('hsvg');
   renderVs(); renderYearly();
   if (!H.length) { svg.innerHTML = ''; $('hleg').innerHTML = ''; $('hlist').innerHTML = '<p class="empty">まだ記録がありません。更新すると、その日の資産額が自動で記録されます。</p>'; return; }
-  const xs = H.map(h => dayLabel(h.d));
-  $('hleg').innerHTML = S.hmode === 'val' ? '' : KEYS.map(k => `<b style="font-weight:500;color:${COL[k]}">● <i style="font-style:normal;color:var(--mute)">${LBL[k]}</i></b>`).join('');
+  const xs = H.map(h => dayLabel(h.d)), K = trendKeys(H), SH = H.map(hShare);
+  /* コインごとに出す。内訳を残す前の記録は、その他をまとめた「その他」になる */
+  $('hleg').innerHTML = S.hmode === 'val' ? '' : K.map(k => `<b style="font-weight:500;color:${tCol(k)}">● <i style="font-style:normal;color:var(--mute)">${esc(tSym(k))}</i></b>`).join('') +
+    (K.includes('other') ? '<div style="flex-basis:100%;font-size:11px;color:var(--faint)">「その他」は、コインごとの内訳を残し始める前の記録の分です。</div>' : '');
   if (S.hmode === 'pct') {
-    const ct = catT();
-    lineChart(svg, KEYS.map(k => ({y:H.map(h => h.r[k] * 100), c:COL[k]})), {x:xs, fy:v => v.toFixed(0) + '%', min:0, extra:ct ? KEYS.map(k => ct[k]) : [],
-      guides:ct ? KEYS.filter(k => ct[k] > 0).map(k => ({v:ct[k], c:COL[k]})) : []});
+    const G = K.filter(k => tgtOf(k) > 0);
+    lineChart(svg, K.map(k => ({y:SH.map(m => (m[k] || 0) * 100), c:tCol(k)})), {x:xs, fy:v => v.toFixed(0) + '%', min:0, extra:G.map(tgtOf),
+      guides:G.map(k => ({v:tgtOf(k), c:tCol(k)}))});
   } else if (S.hmode === 'stack') {
-    stackChart(svg, H);
+    stackChart(svg, H, K);
   } else {
     lineChart(svg, [{y:H.map(h => h.total), c:'var(--ink)', fill:true}], {x:xs, fy:man});
   }
   $('hlist').innerHTML = H.slice().reverse().slice(0, 30).map((h, i, arr) => { const pv = arr[i + 1], df = pv ? h.total - pv.total : null; return `<div class="hrow"><span class="num">${esc(h.d.replace(/-/g, '/'))}</span><button class="num" data-hedit="${esc(h.d)}" style="text-align:right;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;padding:0">${mny(h.total)}${df != null ? ` <i style="font-style:normal;font-size:12px;color:${df >= 0 ? 'var(--ok)' : 'var(--warn)'}">${esc(sign(df))}</i>` : ''}</button>
     <button class="del" data-del="${esc(h.d)}">削除</button>
-    <div class="stack">${KEYS.map(k => `<span style="width:${h.r[k] * 100}%;background:${COL[k]}" title="${LBL[k]}"></span>`).join('')}</div>
-    <span class="q num" style="grid-column:1/4;font-size:12px;color:var(--mute)">${KEYS.map(k => LBL[k] + ' ' + pct(h.r[k])).join('　')}</span></div>`; }).join('') + (H.length > 30 ? `<p class="note">直近30件を表示しています（この期間に${H.length}件、記録は全部で${all.length}日分）。</p>` : '');
+    <div class="stack">${(m => K.filter(k => m[k] > 0).map(k => `<span style="width:${m[k] * 100}%;background:${tCol(k)}" title="${esc(tSym(k))}"></span>`).join(''))(hShare(h))}</div>
+    <span class="q num" style="grid-column:1/4;font-size:12px;color:var(--mute);white-space:normal">${(m => K.filter(k => m[k] >= 0.0005).map(k => esc(tSym(k)) + ' ' + pct(m[k])).join('　'))(hShare(h))}</span></div>`; }).join('') + (H.length > 30 ? `<p class="note">直近30件を表示しています（この期間に${H.length}件、記録は全部で${all.length}日分）。</p>` : '');
 }
 /* 価格グラフ。Trendタブを開いているときだけ取りにいき、1時間はキャッシュを使う */
 /* Unit Prices で最後に出した一覧。チャート画面の「ほかのコイン」もこれに合わせる */
@@ -2417,7 +2362,8 @@ let rwRows = [];
 function renderRewards() {
   const hmap = new Map(S.history.map(h => [h.d, h]));
   const rows = [], need = new Set();
-  const out = RW.map(it => ({it, r:rewardsOf(it.get)})).filter(x => x.r && x.r.sum > 0);
+  const rw = RW.concat(stkChains().map(o => ({sym:o.sym, d:2, pk:o.chain, id:o.id, get:h => num(h.sq && h.sq[o.chain])})));
+  const out = rw.map(it => ({it, r:rewardsOf(it.get)})).filter(x => x.r && x.r.sum > 0);
   out.forEach(({it, r}) => {
     r.yen = 0; r.miss = 0;
     r.ev.forEach(e => {
@@ -2500,6 +2446,7 @@ function renderSet() {
   set('mBtc', S.manual.btc); set('mEth', S.manual.eth); set('mLink', S.manual.link);
   MAIN.forEach(c => { const n = c.k[0].toUpperCase() + c.k.slice(1);
     set('oc' + n + 'Y', S.openCost[c.k].yen || ''); set('oc' + n + 'Q', S.openCost[c.k].q || ''); });
+  $('bkNag').checked = S.bkNag;
   $('bkAt').textContent = S.bkAt ? '最後のバックアップ：' + fmtTime(S.bkAt) + '（' + ago(S.bkAt) + '）' : 'まだ一度もバックアップしていません。';
   /* 目標：コインごとに % を入れる。空なら目標なし */
   const snT = window._sn;
@@ -2721,18 +2668,19 @@ function renderTop(sn) {
   if (saveFail) n.unshift(['この端末に保存できませんでした（空き容量が足りないかもしれません）。閉じると直近の変更が消えるので、バックアップを取ってください。', 'set', 'バックアップする', 'g-data']);
   if (navigator.onLine === false) n.push(['いまオフラインです。表示しているのは、最後に取れたときの数字です。', null, null]);
   else if (Object.values(status).includes('ng')) n.push(['取れなかった項目は前回の値のままです。上の赤い印をタップすると、それだけ取り直せます。', null, null]);
-  if (S.history.length > 3 && Date.now() - S.bkAt > 30 * 864e5) n.push(['しばらくバックアップしていません。スマホを変えたりデータを消したりすると、記録は戻せません。', 'set', 'バックアップする', 'g-data']);
+  /* 「あとで」で30日黙る。「もう出さない」で消える（設定の Backup で戻せる） */
+  if (S.bkNag && S.history.length > 3 && Date.now() - Math.max(S.bkAt, S.bkSnooze) > 30 * 864e5) n.push(['しばらくバックアップしていません。スマホを変えたりデータを消したりすると、記録は戻せません。', 'set', 'バックアップする', 'g-data', 1]);
   if (!standalone() && /iPhone|iPad|Android/.test(navigator.userAgent)) n.push(['共有ボタン →「ホーム画面に追加」で、アプリとして開けるようになります。', null, null]);
   /* 払った額を打っている途中に描き直すと、入力が消えるので待つ */
   if ($('notice').contains(document.activeElement)) return;
-  $('notice').innerHTML = wnewHtml() + n.map(([t, go, lab, open]) =>
-    `<div class="notice">${esc(t)}${go ? `<div><button class="btn sm" data-go="${go}"${open ? ` data-open="${open}"` : ''}>${esc(lab)}</button></div>` : ''}</div>`).join('');
+  $('notice').innerHTML = wnewHtml() + n.map(([t, go, lab, open, bk]) =>
+    `<div class="notice">${esc(t)}${go ? `<div class="step"><button class="btn sm" data-go="${go}"${open ? ` data-open="${open}"` : ''}>${esc(lab)}</button>${bk ? '<button class="btn sm" data-bkx="later">あとで</button><button class="btn sm" data-bkx="off">もう出さない</button>' : ''}</div>` : ''}</div>`).join('');
 }
 /* 描くのは今見ている画面だけ。ほかの画面は「描き直しが要る」印だけ付けて、開いたときに描く。
    以前はタブを押すたび・更新のたびに全画面（グラフ込み）を描き直していて、これがもたつきの元だった */
 const PAINT = {
   home:sn => renderHome(sn),
-  plan:sn => { renderPlan(sn); renderPL(sn); },
+  plan:() => renderPlan(),
   stake:sn => renderStake(sn),
   hist:() => renderHist(),
   px:() => renderPrice(),
@@ -2813,12 +2761,12 @@ document.addEventListener('click', e => {
     save(); render();
     return;
   }
+  const bx = e.target.closest('[data-bkx]');
+  if (bx) { if (bx.dataset.bkx === 'off') S.bkNag = false; else S.bkSnooze = Date.now(); save(); renderTop(window._sn || snapshot()); renderSet(); return; }
   const bc = e.target.closest('[data-bcur]');
   if (bc) { bf.cur = bc.dataset.bcur; renderBuyForm(); return; }
   const bfe = e.target.closest('[data-bfee]');
   if (bfe) { bf.fee = bfe.dataset.bfee; renderBuyForm(); return; }
-  const bn = e.target.closest('[data-bnew]');
-  if (bn) { bOpen({k:bn.dataset.bnew}); return; }
   const be = e.target.closest('[data-bedit]');
   if (be && !e.target.closest('[data-delbuy]')) { const i = +be.dataset.bedit; if (S.buys[i]) bOpen({edit:i}); return; }
   const g = e.target.closest('[data-go]');
@@ -2888,7 +2836,7 @@ document.addEventListener('click', e => {
   const iv = e.target.closest('[data-iv]'); if (iv) { S.interval = +iv.dataset.iv; save(); renderSet(); }
   const hp = e.target.closest('[data-hp]');
   if (hp) { S.haptic = hp.dataset.hp === '1'; save(); applyHaptic(); renderSet(); }
-  const a = e.target.closest('[data-amt]'); if (a) { S.monthly = Math.max(0, num(S.monthly) + num(a.dataset.amt)); save(); renderPlan(window._sn); }
+
 });
 document.addEventListener('keydown', e => {
   const rw = e.target.closest && e.target.closest('[data-row],[data-px],[data-sk],[data-bedit]');
@@ -3076,8 +3024,6 @@ setInterval(() => {
   if (S.interval && !locked && C.t.last && Date.now() - C.t.last > S.interval * 60e3) refresh();
 }, 30000);
 /* 積立額はマイナスにしない（±ボタンと同じ扱い） */
-$('monthly').addEventListener('input', e => { S.monthly = Math.max(0, num(e.target.value)); save(); renderPlan(window._sn); });
-$('monthly').addEventListener('blur', () => { S.monthly = Math.max(0, Math.floor(num(S.monthly) / 1000) * 1000); save(); renderPlan(window._sn); });
 /* アドレスを変えたときは、形のチェックをすぐ出す（取り終わるまで出なかったので、反応がないように見えていた） */
 const bind = (id, fn, refetch) => $(id).addEventListener('change', e => { fn(e.target.value.trim()); save(); if (refetch) { renderSet(); refresh(); } else render(); });
 bind('ethAddr', v => S.ethAddr = v, true);
@@ -3092,7 +3038,7 @@ bind('mBtc', v => S.manual.btc = Math.max(0, num(v)));
 bind('mEth', v => S.manual.eth = Math.max(0, num(v)));
 bind('mLink', v => S.manual.link = Math.max(0, num(v)));
 /* 目標比率は 0〜100 の整数だけ */
-$('tClear').addEventListener('click', () => { if (!confirm('目標をすべて外します。Plan の振り分けが出なくなります（記録や損益はそのままです）。よろしいですか？')) return; S.tgt = {}; save(); render(); renderSet(); });
+$('tClear').addEventListener('click', () => { if (!confirm('目標をすべて外します（記録はそのままです）。よろしいですか？')) return; S.tgt = {}; save(); render(); renderSet(); });
 MAIN.forEach(c => { const n = c.k[0].toUpperCase() + c.k.slice(1);
   bind('oc' + n + 'Y', v => S.openCost[c.k].yen = Math.max(0, num(v)));
   bind('oc' + n + 'Q', v => S.openCost[c.k].q = Math.max(0, num(v))); });
@@ -3106,17 +3052,19 @@ $('hSave').addEventListener('click', () => {
   const old = S.history.find(h => h.d === d);
   const sn = window._sn || snapshot();
   const r = old ? old.r : {btc:+sn.r.btc.toFixed(4), eth:+sn.r.eth.toFixed(4), link:+sn.r.link.toFixed(4), other:+sn.r.other.toFixed(4)};
+  const c = old ? old.c : shareC(sn);
   const scale = old && old.total ? t / old.total : 1;
   const q = old && old.q ? {btc:old.q.btc * scale, eth:old.q.eth * scale, link:old.q.link * scale} : {btc:sn.q.btc, eth:sn.q.eth, link:sn.q.link};
   S.history = S.history.filter(h => h.d !== d)
-    .concat([{...(old || {}), d, total:t, r, q, sl:old ? old.sl : (C.bal.stlink || 0), sq:old ? old.sq : {}, at:Date.now()}])
+    .concat([{...(old || {}), d, total:t, r, c, q, sl:old ? old.sl : (C.bal.stlink || 0), sq:old ? old.sq : {}, at:Date.now()}])
     .sort((a, b) => dcmp(a.d, b.d));
   if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
   save(); render();
   er.style.color = 'var(--mute)'; er.textContent = d.replace(/-/g, '/') + ' の記録を保存しました。';
 });
 $('bSave').addEventListener('click', bSave);
-$('bCancel').addEventListener('click', () => { bReset(); renderPlan(window._sn || snapshot()); });
+$('bkNag').addEventListener('change', e => { S.bkNag = e.target.checked; if (S.bkNag) S.bkSnooze = 0; save(); renderTop(window._sn || snapshot()); });
+$('bCancel').addEventListener('click', () => { bReset(); renderPlan(); });
 ['bQty', 'bPx', 'bFee', 'bSend', 'bFx', 'bCoin'].forEach(id => $(id).addEventListener('input', () => { $('bErr').textContent = ''; bPreview(); }));
 $('bCoin').addEventListener('change', bPreview);
 $('others').addEventListener('change', e => { const i = e.target.dataset.oi; if (i != null && S.others[i]) { S.others[i].q = Math.max(0, num(e.target.value)); save(); render(); } });
