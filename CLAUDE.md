@@ -49,6 +49,26 @@ LINK は必ず `chainlink`（イーサリアム上のLINK本体）。ブリッ�
 
 **保有枚数 = 自動取得した分 ＋ 手入力した分（足し算）。** 片方だけではない。取引所に置いている分や、自動では取れないステーキング中の分は、設定画面の手入力欄に入れると自動取得分に加算される。アドレスが未入力・形式不正なら手入力分だけになる。
 
+### 自分で足すコインのチェーン（`CHAINS`）
+
+Other Coins の「コインを追加する」で**チェーンを選ぶ**。NEAR などは id と名前が決まっているので、アドレスだけ聞く。足したコインはそのコイン自身がアドレスを持ち（`o.addr`、カンマ区切りで複数可）、Wallets のいちばん下に欄が増える（`#xaddr`）。
+
+| chain | 名前 | CoinGecko id | 取得元 |
+|---|---|---|---|
+| `near` | NEAR | `near` | NEAR RPC の `view_account` ＋ ステーク中の分（FastNEAR で預け先プールを一覧 → 各プールの `get_account_total_balance`） |
+| `xrp` | XRP Ledger | `ripple` | `xrplcluster.com` の `account_info`（drops＝1e6。未有効化のアカウントは0） |
+| `ton` | TON | `the-open-network` | `toncenter.com/api/v2/getAddressBalance`（nanoton＝1e9） |
+| `atom` | Cosmos Hub | `cosmos` | `cosmos-rest.publicnode.com` の bank 残高 ＋ delegations（uatom＝1e6） |
+| `apt` | Aptos | `aptos` | `fullnode.mainnet.aptoslabs.com/v1/accounts/{a}/balance/0x1::aptos_coin::AptosCoin`（1e8。404は0） |
+| `doge` | Dogecoin | `dogecoin` | `api.blockcypher.com/v1/doge/main/addrs/{a}/balance` の `final_balance`（1e8） |
+| `bnb` | BNB Chain | `binancecoin` | `bsc-rpc.publicnode.com` の `eth_getBalance` |
+| `pol` | Polygon | `polygon-ecosystem-token` | `polygon-bor-rpc.publicnode.com` の `eth_getBalance` |
+
+- チェーンを足すときは `CHAINS` に `{name, id, sym, ph, re, hint, bal}` を1つ足すだけ。`bal(a)` は枚数を返し、取れなければ throw する（前回の値が残る）。`VALID` にも自動で入る
+- **`CHAINS` は `migrate()` の呼び出しより上に置くこと。** 下に置くと、自分で足したコインがある状態で開いたときに `Cannot access 'CHAINS' before initialization` で起動が止まる（実際にそうなった）
+- 「ERC-20 トークン」は今までどおり `ethAddr` を使う。「手入力だけ」は自動で取らない
+- 見送ったもの：Sui（公開 JSON-RPC が廃止され gRPC だけ）、Polkadot（Subscan がキー必須）、Cardano（Koios が CORS を通さない）
+
 SOL・TRX・LTC のアドレス欄は**カンマ区切りで複数入れられる**（`oAddrs()` が分割する）。ソラナのステーク用アカウントは自動で探すので足さなくてよい（足しても二重には数えない）。`ethAddr` は1つだけ（ETH・stLINK の取得が単一アドレス前提のため）。
 
 ### 目標比率（`S.target`）
@@ -80,7 +100,8 @@ stakedEth     ステーク中ETH（手入力）。**Trust Nodes（Kiln）の持�
 stakedSol     ステーク中SOL（手入力）。**自動でステーク分が取れているとき（C.bal.staked.SOL > 0）は使わない**（二重に数えないため）。
               取れないときだけ、その他コインのSOL枚数に加算される。使う量は solStaked() で取る
 manual        {btc, eth, link} 自動で取れない分の手入力
-others        その他コイン（手入力ぶんの枚数 q を持つ）
+others        その他コイン（手入力ぶんの枚数 q を持つ）。自分で足したものは custom:true と chain。
+              CHAINS のチェーンなら addr（そのコインのアドレス。localStorage だけ）、erc20 なら contract と dec
 target        {btc:30, eth:20, link:40, other:10}
 monthly       毎月の積立額
 aprOverride   {eth, link, sol, trx} 年率の手動上書き
@@ -157,6 +178,7 @@ t        各取得の最終時刻。t.last は「試した」時刻、t.prices �
 | TRX 残高 | `api.trongrid.io/v1/accounts/{addr}`（`balance` + `frozenV2`、単位は sun＝1e6） |
 | BTC 残高 | `mempool.space/api/address/{addr}` → 失敗時 `blockstream.info/api/address/{addr}` |
 | LTC 残高 | `litecoinspace.org/api/address/{addr}`（mempool.space と同じ形） |
+| 自分で足したチェーン（NEAR・XRP・TON・ATOM・APT・DOGE・BNB・POL） | 上の「自分で足すコインのチェーン」の表。toncenter はキー無しだと1秒に1回まで（断られたら1.5秒待って1回だけやり直す）、blockcypher は1時間に100回まで |
 | ETH 年率 | `eth-api.lido.fi/v1/protocol/steth/apr/sma`（stETH の7日平均） |
 | stLINK 年率 | `yields.llama.fi/pools` |
 | SOL 年率 | `yields.llama.fi/pools`（Solanaのリキッドステーキングの中央値＝あくまで目安） |
@@ -196,6 +218,9 @@ rpc()          Ethereum RPC（複数エンドポイントを順に試す）
 fetchEth()     ethAddr から ETH残高 + stLINK残高
 fetchBtc()     btcAddr（複数可）から BTC残高を合算
 fetchOthers()  その他コインの残高。チェーンごとに分岐、1つでも失敗したら throw
+CHAINS         自分で足すコインのチェーン（NEAR など）。bal(a) で枚数を取る。nearQ() / nearBal() は NEAR 用
+xBad(o) / nameRows(list)  自分で足したチェーンのアドレスの形チェック / アドレスごとの名前の欄
+ncSync()       「コインを追加する」で、選んだチェーンに要る欄だけ出す
 fetchApr()     ETH・stLINK・SOL・TRX の年率。12時間キャッシュ
 runJobs(keys, byUser)  指定したジョブだけ走らせる。失敗チップのタップで1つだけ取り直すのに使う。
                 **同時に1つだけ**（busy）。走っている最中に頼まれたら、その終わりを待って合流する

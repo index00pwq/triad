@@ -393,8 +393,12 @@ html.pxscrub .pxtip{opacity:0}
 
 <style>
 .field{margin-top:14px}
+.field[hidden],.grid2[hidden],.note[hidden]{display:none}
+.field select{-webkit-appearance:none;appearance:none;padding-right:34px;cursor:pointer;text-overflow:ellipsis;
+  background-image:linear-gradient(45deg,transparent 50%,var(--mute) 50%),linear-gradient(135deg,var(--mute) 50%,transparent 50%);
+  background-position:calc(100% - 19px) 50%,calc(100% - 14px) 50%;background-size:5px 5px;background-repeat:no-repeat}
 .field label{display:block;font-size:13px;color:var(--mute);margin-bottom:4px}
-input,textarea{font:16px Inter,"Noto Sans JP",sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%}
+input,textarea,select{font:16px Inter,"Noto Sans JP",sans-serif;color:var(--ink);background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:11px 12px;width:100%}
 textarea{min-height:96px;font-size:13px}
 .grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .grid4{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
@@ -431,6 +435,7 @@ textarea{min-height:96px;font-size:13px}
       <div class="field"><div class="flab"><label for="solAddr">ソラナ（SOL・ステーク用のアカウントもカンマ区切りで足せます）</label><button class="pbtn" data-paste="solAddr">貼り付け</button></div><input class="adin" id="solAddr" placeholder="英数字32〜44文字" autocomplete="off" spellcheck="false"><div class="err" id="er-solAddr"></div><div class="addr" id="an-solAddr"></div></div>
       <div class="field"><div class="flab"><label for="trxAddr">トロン（TRX・ステーク中の分も合算。複数ならカンマ区切り）</label><button class="pbtn" data-paste="trxAddr">貼り付け</button></div><input class="adin" id="trxAddr" placeholder="T…" autocomplete="off" spellcheck="false"><div class="err" id="er-trxAddr"></div><div class="addr" id="an-trxAddr"></div></div>
       <div class="field"><div class="flab"><label for="ltcAddr">ライトコイン（LTC・複数ならカンマ区切り）</label><button class="pbtn" data-paste="ltcAddr">貼り付け</button></div><input class="adin" id="ltcAddr" placeholder="ltc1… または L…" autocomplete="off" spellcheck="false"><div class="err" id="er-ltcAddr"></div><div class="addr" id="an-ltcAddr"></div></div>
+      <div id="xaddr"></div>
       <div class="step"><button class="btn sm" id="maskBtn"></button></div>
       <p class="note">「伏せる」にすると、入力欄の文字が●になります。アドレスごとの名前は、前と後ろだけ見える形で下に出ます。</p>
       <div class="priv">アドレスと枚数はこのスマホの中にだけ保存されます。アプリのコードやURLには入らないので、リンクを見られても中身は空です。ただし、アドレスそのものを知っている人は、ブロックチェーン上で残高を見られます。</div>
@@ -455,12 +460,26 @@ textarea{min-height:96px;font-size:13px}
       <div id="ogone"></div>
       <details style="margin-top:18px">
         <summary style="font-size:13px;color:var(--mute);cursor:pointer;min-height:36px">コインを追加する</summary>
-        <p class="note">CoinGecko の「API id」を入れます。そのコインのページのURL（coingecko.com/ja/コイン/<b>◯◯</b>）のいちばん後ろの部分です。イーサリアム上のトークンなら、コントラクトも入れるとウォレットから枚数も自動で取ります。</p>
-        <div class="grid2">
+        <p class="note">どこにあるコインかを選びます。チェーンを選んでアドレスを入れると、枚数をウォレットから自動で取ります（アドレスはあとから Wallets でも入れられます）。一覧に無いものは「手入力だけ」で足して、枚数を入れてください。</p>
+        <div class="field"><label for="ncChain">どこにあるか</label><select id="ncChain">
+          <option value="near">NEAR（ステーク込み）</option>
+          <option value="xrp">XRP Ledger（XRP）</option>
+          <option value="ton">TON</option>
+          <option value="atom">Cosmos（ATOM・ステーク込み）</option>
+          <option value="apt">Aptos（APT）</option>
+          <option value="doge">Dogecoin（DOGE）</option>
+          <option value="bnb">BNB Chain（BNB）</option>
+          <option value="pol">Polygon（POL）</option>
+          <option value="erc20">ERC-20 トークン（ETH上）</option>
+          <option value="">手入力だけ（自動で取らない）</option>
+        </select></div>
+        <div class="field" id="ncAddrF"><div class="flab"><label for="ncAddr" id="ncAddrL">アドレス</label><button class="pbtn" data-paste="ncAddr">貼り付け</button></div><input id="ncAddr" autocomplete="off" spellcheck="false"></div>
+        <p class="note" id="ncIdNote" hidden>CoinGecko の「API id」を入れます。そのコインのページのURL（coingecko.com/ja/コイン/<b>◯◯</b>）のいちばん後ろの部分です。</p>
+        <div class="grid2" id="ncGrid" hidden>
           <div class="field"><label for="ncId">CoinGecko の id</label><input id="ncId" placeholder="例 polkadot" autocomplete="off" spellcheck="false"></div>
           <div class="field"><label for="ncSym">画面に出す名前</label><input id="ncSym" placeholder="例 DOT" autocomplete="off"></div>
-          <div class="field"><label for="ncCt">ERC-20 コントラクト（任意）</label><input id="ncCt" placeholder="0x…" autocomplete="off" spellcheck="false"></div>
-          <div class="field"><label for="ncDec">小数の桁（任意・ふつうは18）</label><input id="ncDec" inputmode="numeric" placeholder="18"></div>
+          <div class="field" id="ncCtF"><label for="ncCt">ERC-20 コントラクト</label><input id="ncCt" placeholder="0x…" autocomplete="off" spellcheck="false"></div>
+          <div class="field" id="ncDecF"><label for="ncDec">小数の桁（任意・ふつうは18）</label><input id="ncDec" inputmode="numeric" placeholder="18"></div>
         </div>
         <div class="step"><button class="btn sm" id="ncAdd">追加する</button></div>
         <p class="err" id="ncErr"></p>
@@ -695,6 +714,87 @@ const OTHER_DEF = [
   {id:'naoris', sym:'NAORIS', q:0, chain:null}
 ];
 const STLINK = '0xb8b295df2cd735b15be5eb419517aa626fc43cd5';
+/* ---------- 自分で足すコインのチェーン ----------
+   「コインを追加する」でチェーンを選ぶと、そのコインがアドレスを1つ（カンマ区切りで複数）持つ（o.addr。localStorage だけ）。
+   どれもキー不要でブラウザから直接取れることを確かめたもの。bal(a) は枚数を返し、取れなければ throw する（前回の値が残る） */
+const postJSON = (u, body, ms) => getJSON(u, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)}, ms);
+const NEAR_RPC = ['https://free.rpc.fastnear.com', 'https://near.drpc.org', 'https://rpc.mainnet.near.org'];
+async function nearQ(params) {
+  let last = null;
+  for (const u of NEAR_RPC) {
+    try {
+      const j = await postJSON(u, {jsonrpc:'2.0', id:1, method:'query', params});
+      if (j && j.result) return j.result;
+      /* まだ一度も入金のないアカウントは「無い」と返る。0枚として扱う */
+      if (/UNKNOWN_ACCOUNT/.test(JSON.stringify(j && j.error || ''))) return null;
+      last = new Error('NEAR');
+    } catch (e) { last = e; }
+  }
+  throw last || new Error('NEAR');
+}
+async function nearBal(a) {
+  const acc = await nearQ({request_type:'view_account', finality:'final', account_id:a});
+  let sum = acc ? fromRaw(String(acc.amount || '0'), 24) : 0;
+  /* ステーク中の分は、預けた先（ステーキングプール）ごとに持っている。預け先の一覧は FastNEAR に聞く */
+  const j = await getJSON('https://api.fastnear.com/v1/account/' + encodeURIComponent(a) + '/staking');
+  const pools = (Array.isArray(j && j.pools) ? j.pools : []).map(p => p && p.pool_id).filter(p => typeof p === 'string').slice(0, 20);
+  const args = btoa(JSON.stringify({account_id:a}));
+  const got = await Promise.all(pools.map(p => nearQ({request_type:'call_function', finality:'final', account_id:p,
+    method_name:'get_account_total_balance', args_base64:args}).catch(() => null)));
+  if (got.some(r => !r)) throw new Error('NEAR stake');
+  got.forEach(r => { if (Array.isArray(r.result)) sum += fromRaw(String(JSON.parse(String.fromCharCode(...r.result)) || '0'), 24); });
+  return sum;
+}
+const COSMOS = 'https://cosmos-rest.publicnode.com/cosmos/';
+const evmBal = rpcUrl => async a => {
+  const j = await postJSON(rpcUrl, {jsonrpc:'2.0', id:1, method:'eth_getBalance', params:[a, 'latest']});
+  if (typeof (j && j.result) !== 'string') throw new Error('EVM');
+  return wei(j.result);
+};
+const EVM_RE = /^0x[0-9a-fA-F]{40}$/;
+const CHAINS = {
+  near:{name:'NEAR', id:'near', sym:'NEAR', ph:'例 name.near', re:/^(?=.{2,64}$)([a-z0-9]+[-_.])*[a-z0-9]+$/,
+    hint:'name.near のような名前か、英小文字と数字64文字です', bal:nearBal},
+  xrp:{name:'XRP Ledger', id:'ripple', sym:'XRP', ph:'r…', re:/^r[1-9A-Za-z]{24,34}$/, hint:'r で始まる25〜35文字です',
+    bal:async a => {
+      const j = await postJSON('https://xrplcluster.com', {method:'account_info', params:[{account:a, ledger_index:'validated'}]});
+      const r = j && j.result;
+      if (r && r.account_data) return fromRaw(String(r.account_data.Balance || '0'), 6);
+      if (r && r.error === 'actNotFound') return 0;
+      throw new Error('XRP');
+    }},
+  ton:{name:'TON', id:'the-open-network', sym:'TON', ph:'UQ… / EQ…', re:/^([A-Za-z0-9_-]{48}|-?\d:[0-9a-fA-F]{64})$/, hint:'UQ… や EQ… で始まる48文字です',
+    bal:async a => {
+      /* toncenter はキー無しだと1秒に1回まで。断られたら少し待ってもう1回だけ */
+      const u = 'https://toncenter.com/api/v2/getAddressBalance?address=' + encodeURIComponent(a);
+      let j = await getJSON(u).catch(() => null);
+      if (!j || !j.ok) { await new Promise(r => setTimeout(r, 1500)); j = await getJSON(u); }
+      if (!j || !j.ok) throw new Error('TON');
+      return fromRaw(String(j.result || '0'), 9);
+    }},
+  atom:{name:'Cosmos Hub', id:'cosmos', sym:'ATOM', ph:'cosmos1…', re:/^cosmos1[0-9a-z]{38,58}$/, hint:'cosmos1 で始まります',
+    bal:async a => {
+      const [b, d] = await Promise.all([getJSON(COSMOS + 'bank/v1beta1/balances/' + a), getJSON(COSMOS + 'staking/v1beta1/delegations/' + a)]);
+      if (!Array.isArray(b && b.balances) || !Array.isArray(d && d.delegation_responses)) throw new Error('ATOM');
+      const ua = x => x && x.denom === 'uatom' ? +x.amount || 0 : 0;
+      return (b.balances.reduce((s, x) => s + ua(x), 0) + d.delegation_responses.reduce((s, r) => s + ua(r && r.balance), 0)) / 1e6;
+    }},
+  apt:{name:'Aptos', id:'aptos', sym:'APT', ph:'0x…', re:/^0x[0-9a-fA-F]{1,64}$/, hint:'0x で始まります',
+    bal:async a => {
+      try { return (+(await getJSON('https://fullnode.mainnet.aptoslabs.com/v1/accounts/' + a + '/balance/0x1::aptos_coin::AptosCoin')) || 0) / 1e8; }
+      catch (e) { if (e.status === 404) return 0; throw e; }
+    }},
+  doge:{name:'Dogecoin', id:'dogecoin', sym:'DOGE', ph:'D…', re:/^[DA9][1-9A-HJ-NP-Za-km-z]{25,34}$/, hint:'D で始まる34文字です',
+    bal:async a => {
+      const j = await getJSON('https://api.blockcypher.com/v1/doge/main/addrs/' + encodeURIComponent(a) + '/balance');
+      if (typeof (j && j.final_balance) !== 'number') throw new Error('DOGE');
+      return j.final_balance / 1e8;
+    }},
+  bnb:{name:'BNB Chain', id:'binancecoin', sym:'BNB', ph:'0x…', re:EVM_RE, hint:'0x で始まる42文字です（イーサリアムと同じアドレスのことが多いです）',
+    bal:evmBal('https://bsc-rpc.publicnode.com')},
+  pol:{name:'Polygon', id:'polygon-ecosystem-token', sym:'POL', ph:'0x…', re:EVM_RE, hint:'0x で始まる42文字です（イーサリアムと同じアドレスのことが多いです）',
+    bal:evmBal('https://polygon-bor-rpc.publicnode.com')}
+};
 const RPCS = ['https://ethereum-rpc.publicnode.com','https://eth.llamarpc.com','https://rpc.ankr.com/eth'];
 const AVAX_RPC = 'https://api.avax.network/ext/bc/C/rpc';
 const SOL_RPC = 'https://solana-rpc.publicnode.com';
@@ -800,8 +900,10 @@ function migrate() {
   Object.keys(byId).forEach(id => {
     const o = byId[id];
     if (builtin.indexOf(id) >= 0 || !o.custom) return;
+    const x = CHAINS[o.chain];
     S.others.push({id, sym:String(o.sym || id).slice(0, 10), q:num(o.q), custom:true,
-      chain:o.contract ? 'erc20' : null, contract:o.contract || undefined, dec:o.dec || 18});
+      chain:x ? o.chain : o.contract ? 'erc20' : null, contract:!x && o.contract || undefined, dec:o.dec || 18,
+      addr:x ? String(o.addr || '').slice(0, 600) : undefined});
   });
   S.history = (Array.isArray(S.history) ? S.history : [])
     .map(h => h && h.d ? h : (h && h.m ? {...h, d:h.m + '-01'} : null))
@@ -869,7 +971,8 @@ async function cg(url) {
 }
 /* 予備の価格。CoinGecko が休み中・取れないときだけ使う。Coinbase の為替表（キー不要・CORS可）。
    ここに無いコイン（TRX・NAORIS・自分で足したコイン）は前回の値のまま。24時間の変化率も無いので出さない */
-const CB = {bitcoin:'BTC', ethereum:'ETH', chainlink:'LINK', solana:'SOL', aave:'AAVE', litecoin:'LTC', uniswap:'UNI', 'avalanche-2':'AVAX'};
+const CB = {bitcoin:'BTC', ethereum:'ETH', chainlink:'LINK', solana:'SOL', aave:'AAVE', litecoin:'LTC', uniswap:'UNI', 'avalanche-2':'AVAX',
+  near:'NEAR', ripple:'XRP', 'the-open-network':'TON', cosmos:'ATOM', aptos:'APT', dogecoin:'DOGE', binancecoin:'BNB', 'polygon-ecosystem-token':'POL'};
 async function fetchPricesCb() {
   const j = await getJSON('https://api.coinbase.com/v2/exchange-rates?currency=JPY');
   const R = j && j.data && j.data.rates;
@@ -928,8 +1031,10 @@ const VALID = {
   trx:   a => /^T[1-9A-HJ-NP-Za-km-z]{33}$/.test(a),
   ltc:   a => /^(ltc1[a-z0-9]{25,}|[LM3][a-km-zA-HJ-NP-Z1-9]{25,34})$/.test(a)
 };
+Object.keys(CHAINS).forEach(k => { VALID[k] = a => CHAINS[k].re.test(a); });
 const oAddrs = o => {
   if (!o || !o.chain || !VALID[o.chain]) return [];
+  if (CHAINS[o.chain]) return String(o.addr || '').split(/[,，\s]+/).map(x => x.trim()).filter(a => a && VALID[o.chain](a));
   if (o.chain === 'erc20' || o.chain === 'avax') {
     const a = String(S.ethAddr || '').trim();
     return VALID[o.chain](a) ? [a] : [];
@@ -953,6 +1058,14 @@ function addrBad(k, v) {
   return bad.length ? '「' + mask(bad[0]) + '」は形がちがうようです。' + r.hint + '。打ちまちがいか、別のチェーンのアドレスかもしれません。' : '';
 }
 const mask = a => { a = String(a || ''); return a.length > 14 ? a.slice(0, 6) + '…' + a.slice(-4) : a; };
+function xBad(o) {
+  const X = CHAINS[o.chain]; if (!X) return '';
+  const bad = splitAddr(o.addr).filter(a => !X.re.test(a));
+  return bad.length ? '「' + mask(bad[0]) + '」は形がちがうようです。' + X.hint + '。打ちまちがいか、別のチェーンのアドレスかもしれません。' : '';
+}
+/* アドレスごとの名前の欄（前と後ろだけ見せる） */
+const nameRows = list => list.map(a => `<div class="arow"><span class="ad" title="${esc(mask(a))}">${esc(mask(a))}</span>` +
+  `<input data-an="${esc(a)}" value="${esc(S.addrName[a] || '')}" placeholder="名前（任意）" aria-label="${esc(mask(a))}の名前" autocomplete="off"></div>`).join('');
 /* Trust Nodes（Trust Wallet の ETH ステーキング）は Kiln の仕組み。ステークすると「持分」のトークン（Kiln の Native20 という形、
    人には送れない）がウォレットに入り、balanceOfUnderlying(自分) が今の ETH 換算の枚数を返す。
    Trust Nodes 用の契約アドレスは公開されていないので、ウォレットが持っているトークンを Blockscout（キー不要・CORS可）で一覧し、
@@ -1155,7 +1268,9 @@ async function fetchOthers() {
       C.bal.other[o.sym] = r.sum; C.bal.staked.SOL = r.staked;
       return;
     }
+    const X = CHAINS[o.chain];
     for (const a of oAddrs(o)) {
+      if (X) { sum += await X.bal(a); continue; }
       if (o.chain === 'erc20') {
         sum += fromRaw(await rpc('eth_call', [{to:o.contract, data:balData(a)}, 'latest']), o.dec || 18);
       } else if (o.chain === 'avax') {
@@ -1187,7 +1302,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-12b';
+const BUILD = '2026-12-13a';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1233,7 +1348,7 @@ const JOBS = {価格:fetchPrices, ETH:fetchEth, BTC:fetchBtc, その他:fetchOth
 let busy = null;
 /* 取りにいくアドレスとコインの組み合わせ。取っている最中に設定で変えられたら、終わったあとにもう一度取る
    （変える前のアドレスの残高が、新しいアドレスの欄の横に出たままになっていた） */
-const addrSig = () => [S.ethAddr, S.btcAddr, S.solAddr, S.trxAddr, S.ltcAddr, S.others.map(o => o.id + ':' + (o.contract || '')).join(',')].join('|');
+const addrSig = () => [S.ethAddr, S.btcAddr, S.solAddr, S.trxAddr, S.ltcAddr, S.others.map(o => o.id + ':' + (o.contract || '') + ':' + (o.addr || '')).join(',')].join('|');
 function runJobs(keys, byUser) {
   const ng = () => Object.values(status).indexOf('ng') >= 0;
   if (busy) return busy.then(() => { if (byUser) buzz(ng() ? 2 : 1); });
@@ -2173,9 +2288,20 @@ function renderSet() {
   Object.keys(ADDR_RX).forEach(k => {
     $('er-' + k).textContent = addrBad(k, S[k]);
     const box = $('an-' + k); if (box.contains(document.activeElement)) return;
-    const list = splitAddr(S[k]);
-    box.innerHTML = list.length < 1 ? '' : list.map(a => `<div class="arow"><span class="ad" title="${esc(mask(a))}">${esc(mask(a))}</span>` +
-      `<input data-an="${esc(a)}" value="${esc(S.addrName[a] || '')}" placeholder="名前（任意）" aria-label="${esc(mask(a))}の名前" autocomplete="off"></div>`).join('');
+    box.innerHTML = nameRows(splitAddr(S[k]));
+  });
+  /* 自分で足したチェーンのアドレス欄。コインが増えた・減ったときだけ作り直す（打っている途中に消さない） */
+  const xs = S.others.filter(o => o.custom && CHAINS[o.chain]), xb = $('xaddr'), xsig = xs.map(o => o.id).join(',');
+  if (xb.dataset.sig !== xsig || !xb.innerHTML) {
+    xb.dataset.sig = xsig;
+    xb.innerHTML = xs.map(o => { const X = CHAINS[o.chain], id = 'xa-' + o.id;
+      return `<div class="field"><div class="flab"><label for="${id}">${esc(X.name)}（${esc(o.sym)}）</label><button class="pbtn" data-paste="${id}">貼り付け</button></div>` +
+        `<input class="adin" id="${id}" data-xa="${esc(o.id)}" placeholder="${esc(X.ph)}" autocomplete="off" spellcheck="false"><div class="err" id="er-${id}"></div><div class="addr" id="an-${id}"></div></div>`; }).join('') +
+      (xs.length ? '' : '<p class="note">NEAR・XRP など、ほかのチェーンのアドレスも入れられます。下の Other Coins の「コインを追加する」でチェーンを選ぶと、ここに欄が増えます。</p>');
+  }
+  xs.forEach(o => {
+    const id = 'xa-' + o.id; set(id, o.addr || ''); $('er-' + id).textContent = xBad(o);
+    const box = $('an-' + id); if (!box.contains(document.activeElement)) box.innerHTML = nameRows(splitAddr(o.addr));
   });
   if (!$('others').contains(document.activeElement)) $('others').innerHTML = S.others.map((o, i) => {
     const auto = isAuto(o), v = auto && C.bal.other ? C.bal.other[o.sym] : null;
@@ -2629,11 +2755,17 @@ document.addEventListener('click', async e => {
   try {
     const t = (await navigator.clipboard.readText()).trim();
     if (!t) { $('er-' + id).textContent = 'クリップボードが空でした。'; return; }
+    /* 追加するときの欄は、まだ保存しない（「追加する」を押したときに入る） */
+    if (id === 'ncAddr') { el.value = t; $('ncErr').textContent = ''; return; }
     el.value = el.value.trim() ? el.value.trim().replace(/[,，\s]*$/, '') + ',' + t : t;
-    S[id] = el.value.trim(); save(); renderSet(); refresh();
-  } catch (err) { $('er-' + id).textContent = 'この端末では貼り付けボタンが使えません。入力欄を長押しして貼り付けてください。'; }
+    if (id.indexOf('xa-') === 0) { const o = S.others.find(x => 'xa-' + x.id === id); if (o) o.addr = el.value.trim(); }
+    else S[id] = el.value.trim();
+    save(); renderSet(); refresh();
+  } catch (err) { ($('er-' + id) || $('ncErr')).textContent = 'この端末では貼り付けボタンが使えません。入力欄を長押しして貼り付けてください。'; }
 });
 document.addEventListener('change', e => {
+  const xa = e.target.closest('[data-xa]');
+  if (xa) { const o = S.others.find(x => x.id === xa.dataset.xa); if (o) { o.addr = e.target.value.trim(); save(); renderSet(); refresh(); } return; }
   const an = e.target.closest('[data-an]');
   if (an) { const v = e.target.value.trim(); if (v) S.addrName[an.dataset.an] = v.slice(0, 24); else delete S.addrName[an.dataset.an]; save(); return; }
   const ot = e.target.closest('[data-ot]');
@@ -2649,7 +2781,8 @@ document.addEventListener('click', e => {
   const rd = e.target.closest('[data-ordel]');
   if (rd) {
     const id = rd.dataset.ordel, o = S.others.find(x => x.id === id);
-    if (o && o.q > 0 && !confirm(o.sym + ' を画面から消します。入れた枚数（' + qty(o.q, 6) + '）も消えます。よろしいですか？')) return;
+    const lost = o ? [o.q > 0 ? '入れた枚数（' + qty(o.q, 6) + '）' : '', o.addr ? '入れたアドレス' : ''].filter(Boolean).join('と') : '';
+    if (lost && !confirm(o.sym + ' を画面から消します。' + lost + 'も消えます。よろしいですか？')) return;
     S.others = S.others.filter(x => x.id !== id);
     if (OTHER_DEF.some(d => d.id === id) && S.gone.indexOf(id) < 0) S.gone.push(id);
     save(); render();
@@ -2662,17 +2795,31 @@ document.addEventListener('click', e => {
     save(); refresh();
   }
 });
+/* チェーンを選ぶと、要る欄だけ出す。NEAR などは id と名前が決まっているので、アドレスだけ聞く */
+function ncSync() {
+  const ch = $('ncChain').value, X = CHAINS[ch];
+  $('ncAddrF').hidden = !X; $('ncIdNote').hidden = !!X; $('ncGrid').hidden = !!X;
+  $('ncCtF').hidden = ch !== 'erc20'; $('ncDecF').hidden = ch !== 'erc20';
+  if (X) { $('ncAddrL').textContent = X.name + ' のアドレス（任意・あとで Wallets でも入れられます）'; $('ncAddr').placeholder = X.ph; }
+  $('ncErr').textContent = '';
+}
+$('ncChain').addEventListener('change', ncSync);
+ncSync();
 $('ncAdd').addEventListener('click', () => {
-  const id = $('ncId').value.trim().toLowerCase(), sym = $('ncSym').value.trim(), ct = $('ncCt').value.trim(), er = $('ncErr');
+  const ch = $('ncChain').value, X = CHAINS[ch], er = $('ncErr');
+  const id = X ? X.id : $('ncId').value.trim().toLowerCase(), sym = X ? X.sym : $('ncSym').value.trim();
+  const ct = ch === 'erc20' ? $('ncCt').value.trim() : '', ad = X ? $('ncAddr').value.trim() : '';
   if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(id)) { er.textContent = 'id は英小文字・数字・ハイフンで入れてください（例 polkadot）。'; return; }
   if (!sym) { er.textContent = '画面に出す名前を入れてください。'; return; }
-  if (ct && !/^0x[0-9a-fA-F]{40}$/.test(ct)) { er.textContent = 'コントラクトは 0x で始まる42文字です。空でも構いません。'; return; }
-  if (S.others.some(o => o.id === id)) { er.textContent = 'その id はもう入っています。'; return; }
+  if (ch === 'erc20' && !/^0x[0-9a-fA-F]{40}$/.test(ct)) { er.textContent = 'コントラクトは 0x で始まる42文字です。分からなければ「手入力だけ」を選んでください。'; return; }
+  if (S.others.some(o => o.id === id)) { er.textContent = (X ? X.sym + ' は' : 'その id は') + 'もう入っています。' + (X ? 'アドレスは Wallets で入れられます。' : ''); return; }
+  if (X && ad) { const o = {chain:ch, addr:ad}, bad = xBad(o); if (bad) { er.textContent = bad; return; } }
   S.gone = S.gone.filter(g => g !== id);
-  S.others.push({id, sym:sym.slice(0, 10), q:0, custom:true, chain:ct ? 'erc20' : null, contract:ct || undefined, dec:Math.max(0, Math.min(36, Math.round(num($('ncDec').value)) || 18))});
-  $('ncId').value = ''; $('ncSym').value = ''; $('ncCt').value = ''; $('ncDec').value = '';
+  S.others.push({id, sym:sym.slice(0, 10), q:0, custom:true, chain:X || ct ? ch : null, contract:ct || undefined,
+    dec:Math.max(0, Math.min(36, Math.round(num($('ncDec').value)) || 18)), addr:X ? ad : undefined});
+  $('ncId').value = ''; $('ncSym').value = ''; $('ncCt').value = ''; $('ncDec').value = ''; $('ncAddr').value = '';
   er.textContent = '';
-  save(); refresh();
+  save(); renderSet(); refresh();
 });
 $('refresh').addEventListener('click', () => refresh(true));
 $('eye').addEventListener('click', () => { S.hide = !S.hide; save(); render(); });
