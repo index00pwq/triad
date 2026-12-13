@@ -7,9 +7,9 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Triad">
-<meta name="theme-color" content="#f3f3f0">
+<meta name="theme-color" content="#eceef4">
 <meta name="robots" content="noindex,nofollow">
-<script>try{var _t=(JSON.parse(localStorage.getItem('triad.v1'))||{}).theme||'auto';var _d=_t==='dark'||(_t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=_d?'dark':'light';document.documentElement.style.background=_d?'#08090b':'#f3f3f0';}catch(e){}</script>
+<script>try{var _t=(JSON.parse(localStorage.getItem('triad.v1'))||{}).theme||'auto';var _d=_t==='dark'||(_t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=_d?'dark':'light';document.documentElement.style.background=_d?'#06070b':'#eceef4';}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
@@ -18,28 +18,34 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@300;400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-/* VOICE: quiet private-bank statement — calm, exact, generous air
-   IDEA: a custodian's account ledger printed on heavy white stock
-   PICTURE: a fine double ring — target outside, holdings inside
-   COLOUR and TYPE: pure white, near-black ink, three coin hues, no gold; Shippori Mincho titles, Inter figures
-   LAYOUT: one phone column, big total on top, ring, rows, bottom tab bar */
+/* VOICE: a premium wallet — confident, tactile, calm
+   IDEA: your holdings as a gradient card, the rest on soft frosted panels
+   PICTURE: the total on a card tinted by the coins you hold most
+   COLOUR and TYPE: deep navy card, coin hues, violet→blue accent, no gold; Inter for headings and figures
+   LAYOUT: one phone column, card on top, ring, rows, floating tab bar */
 /* 色は全部ここ。ライトが既定で、html[data-theme=dark] が上書きする */
 :root{color-scheme:light;
---bg:#f3f3f0;--card:#fff;--paper:#f2f2ef;--soft:#e6e6e1;--line:#ebebe6;--raise:#fff;
---ink:#111214;--mute:#696b72;--faint:#a1a3a9;
---glass:rgba(255,255,255,.8);
---shadow:0 1px 2px rgba(17,18,20,.04),0 14px 34px -22px rgba(17,18,20,.22);
---btc:#c2682a;--eth:#6d64c6;--link:#2a52d8;--other:#a9aeba;--sol:#2b9487;--trx:#bd3f4b;
---x1:#3a7fb0;--x2:#a3478f;--x3:#5b8f3e;--x4:#7f8a2e;--x5:#4f6d8f;--x6:#7d7064;
---ok:#1b7a4c;--warn:#b4382f}
+--bg:#eceef4;--card:#fff;--panel:rgba(255,255,255,.7);--rim:rgba(255,255,255,.95);--paper:#f1f2f7;--soft:#e2e4ed;--line:rgba(22,24,48,.08);--raise:#fff;
+--ink:#0d0f1a;--mute:#636a7e;--faint:#9ba1b3;
+--acc:#5a4cf5;--acc2:#2f8cf0;--onacc:#fff;
+--glass:rgba(255,255,255,.74);
+--shadow:0 1px 1px rgba(22,24,60,.03),0 16px 36px -22px rgba(36,32,110,.28);
+--blob1:rgba(122,108,255,.2);--blob2:rgba(0,186,214,.14);--blob3:rgba(255,120,170,.12);
+--deep:rgba(20,20,60,.32);--hbase:#0f1124;--hink:#fff;--hmute:rgba(255,255,255,.72);--hrim:rgba(255,255,255,.14);--hsheen:rgba(255,255,255,.2);--hchipbg:rgba(0,0,0,.24);--hok:#8ff2bf;--hwarn:#ffb0a6;
+--btc:#e07a2c;--eth:#6c60e2;--link:#2f5cf0;--other:#a9aeba;--sol:#13a493;--trx:#d9434f;
+--x1:#2f8bd0;--x2:#c04aa8;--x3:#4f9d35;--x4:#9a9a1e;--x5:#5874a0;--x6:#8c7765;
+--ok:#16835a;--warn:#cc3d33}
 html[data-theme=dark]{color-scheme:dark;
---bg:#08090b;--card:#111214;--paper:#18191c;--soft:#222328;--line:#1f2024;--raise:#2b2c31;
---ink:#f0f0ec;--mute:#8d8f96;--faint:#5f6168;
---glass:rgba(22,23,26,.8);
---shadow:0 0 0 1px #1d1e22;
---btc:#dd8b4c;--eth:#9a91ee;--link:#5d86ff;--other:#737a8a;--sol:#3fc6b1;--trx:#ef6f7a;
---x1:#6aa9d8;--x2:#d77cc3;--x3:#86bd66;--x4:#b4c05a;--x5:#7f9cc0;--x6:#a89a8c;
---ok:#4cc38a;--warn:#ef6f64}
+--bg:#06070b;--card:#13141c;--panel:rgba(255,255,255,.045);--rim:rgba(255,255,255,.075);--paper:#1a1b25;--soft:#272938;--line:rgba(255,255,255,.07);--raise:#34364a;
+--ink:#f3f4fa;--mute:#9095aa;--faint:#5c6176;
+--acc:#8b7fff;--acc2:#45a6ff;--onacc:#fff;
+--glass:rgba(22,23,32,.72);
+--shadow:0 1px 0 rgba(255,255,255,.03) inset,0 24px 44px -28px rgba(0,0,0,.95);
+--blob1:rgba(104,84,255,.24);--blob2:rgba(0,150,210,.13);--blob3:rgba(255,80,150,.08);
+--deep:rgba(0,0,0,.6);--hbase:#0d0f22;--hink:#fff;--hmute:rgba(255,255,255,.7);--hrim:rgba(255,255,255,.12);--hsheen:rgba(255,255,255,.16);--hchipbg:rgba(0,0,0,.28);--hok:#8ff2bf;--hwarn:#ffb0a6;
+--btc:#f39a52;--eth:#9a8ff5;--link:#5f87ff;--other:#737a8a;--sol:#3fd0b8;--trx:#f2707b;
+--x1:#6ab2e8;--x2:#e07fcd;--x3:#8cc96b;--x4:#c4cd5e;--x5:#86a3cc;--x6:#b39f8e;
+--ok:#4fd393;--warn:#ff7a6e}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--ink)}
 body{font:16px/1.6 "Noto Sans JP",system-ui,sans-serif;overflow-x:clip;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
@@ -115,10 +121,12 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
   </div>
 </header>
 <section class="hero">
-  <div class="lab">Total Assets</div>
-  <button class="total num" id="total" aria-label="円とドルを切り替える">—</button>
-  <div class="sub" id="delta"></div>
-  <div class="sub"><span class="num" id="totalUsd"></span><span id="updated">まだ取得していません</span></div>
+  <div class="hcard" id="hcard">
+    <div class="hlab"><span class="lab">Total Assets</span><span class="hchip" aria-hidden="true"></span></div>
+    <button class="total num" id="total" aria-label="円とドルを切り替える">—</button>
+    <div class="sub hdelta" id="delta"></div>
+    <div class="sub hfoot"><span class="num" id="totalUsd"></span><span id="updated">まだ取得していません</span></div>
+  </div>
   <div class="pills" id="pills"></div>
   <div class="chips" id="chips"></div>
   <div id="notice"></div>
@@ -404,16 +412,6 @@ html.pxscrub .pxtip{opacity:0}
     <div class="hfig"><svg id="hsvg" role="img" aria-label="推移グラフ"></svg></div>
     <div class="legend" id="hleg" style="flex-wrap:wrap"></div>
     <div class="hlist" id="hlist"></div>
-    <details style="margin-top:16px">
-      <summary style="font-size:13px;color:var(--mute);cursor:pointer;min-height:36px">記録を足す・直す</summary>
-      <div class="grid2">
-        <div class="field"><label for="hDate">日付</label><input id="hDate" type="date"></div>
-        <div class="field"><label for="hTotal">総資産（円）</label><input id="hTotal" inputmode="numeric" placeholder="例 3500000"></div>
-      </div>
-      <div class="step"><button class="btn sm" id="hSave">保存</button></div>
-      <p class="err" id="hErr" aria-live="polite"></p>
-      <p class="note">同じ日付があれば上書きします。比率は、その日の記録があればそのまま、なければ今の比率を使います。一覧の金額をタップすると、ここに読み込みます。</p>
-    </details>
   </div>
   <div class="card">
     <h2>Yearly</h2>
@@ -702,102 +700,151 @@ input,textarea{-webkit-user-select:text;user-select:text}
   animation:shim 1.2s linear infinite}
 @keyframes shim{from{background-position:120% 0}to{background-position:-120% 0}}
 
-/* ===== デザイン（2026-12-13 に一新） =====
-   枠線と影を減らし、余白と文字の階層で見せる。カードの見出しは小さな英字ラベル、大きな数字は Inter の細め（300）。
-   カードは枠なしの面（ダークは影の代わりに1pxの縁＝--shadow）。切り替えは iOS 風の下地が付くセグメント。
-   下のタブは浮いた丸い帯で、選んだタブに下地が滑る。色は上の変数だけを使う */
-.wrap{padding-bottom:calc(116px + env(safe-area-inset-bottom))}
-.top{padding:16px 0 4px}
-.brand{font-size:21px;letter-spacing:.34em}
-.iconbtn{width:40px;height:40px;border:0;background:var(--card);box-shadow:var(--shadow);color:var(--ink)}
-.iconbtn:active{border-color:transparent}
-.hero{padding:22px 2px 6px}
-.hero .lab{font:600 10px Inter,sans-serif;letter-spacing:.22em;color:var(--faint)}
-.hero .total{font-weight:300;font-size:clamp(42px,13vw,60px);letter-spacing:-.04em;margin-top:8px}
+/* ===== デザイン「カード型・グラデ」（2026-12-13 二度目の一新） =====
+   総資産を、持っているコインの色が混ざったグラデーションのカードに載せる（Apple Card／ウォレット風）。
+   ほかのカードは半透明の面と白い縁（--panel / --rim）。背景にはぼかした色のにじみを固定で置く（body::before）。
+   見出しは Inter の太字、大きな数字も太め。主なボタン・選んだタブは --acc → --acc2 のグラデ。
+   重くならないよう backdrop-filter は下のタブだけに使う。色は上の変数だけ */
+/* 先頭のインラインスクリプトが html に直に入れた背景色（ちらつき防止用）を、テーマを切り替えたあとも残さない */
+html{background:var(--bg)!important}
+body{background:transparent}
+body::before{content:"";position:fixed;inset:-10vh -10vw;z-index:-1;pointer-events:none;
+  background:radial-gradient(42% 32% at 12% 6%,var(--blob1),transparent 70%),radial-gradient(46% 34% at 96% 34%,var(--blob2),transparent 70%),radial-gradient(52% 38% at 24% 96%,var(--blob3),transparent 70%)}
+.wrap{padding-bottom:calc(118px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:Inter,"Noto Sans JP",sans-serif}
+.top{padding:14px 0 6px}
+.brand{font:800 19px Inter,sans-serif;letter-spacing:.28em;background:linear-gradient(100deg,var(--ink),var(--mute));-webkit-background-clip:text;background-clip:text;color:transparent}
+.iconbtn{width:40px;height:40px;border:1px solid var(--rim);background:var(--panel);box-shadow:var(--shadow);color:var(--ink)}
+.iconbtn:active{border-color:var(--rim)}
+/* 総資産のカード */
+.hero{padding:10px 0 4px}
+.hcard{--g1:var(--eth);--g2:var(--link);--g3:var(--sol);
+  position:relative;overflow:hidden;isolation:isolate;border-radius:28px;padding:20px 22px 18px;min-height:206px;display:flex;flex-direction:column;
+  color:var(--hink);--ink:var(--hink);--mute:var(--hmute);--faint:var(--hmute);--ok:var(--hok);--warn:var(--hwarn);
+  background:var(--hbase);
+  background:radial-gradient(110% 130% at 0% 0%,color-mix(in srgb,var(--g1) 92%,transparent),transparent 66%),
+    radial-gradient(95% 120% at 100% 0%,color-mix(in srgb,var(--g2) 85%,transparent),transparent 62%),
+    radial-gradient(130% 100% at 70% 125%,color-mix(in srgb,var(--g3) 80%,transparent),transparent 64%),
+    color-mix(in srgb,var(--g2) 22%,var(--hbase));
+  box-shadow:inset 0 0 0 1px var(--hrim),0 26px 48px -26px color-mix(in srgb,var(--g1) 75%,transparent),0 10px 24px -16px var(--deep);
+  transition:background .6s var(--ease)}
+.hcard::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+  background:linear-gradient(118deg,var(--hsheen),transparent 34%),radial-gradient(60% 50% at 85% 85%,var(--hchipbg),transparent 70%)}
+.hlab{display:flex;justify-content:space-between;align-items:center}
+.hero .lab{font:600 11px Inter,sans-serif;letter-spacing:.2em;color:var(--hmute)}
+.hchip{width:34px;height:24px;border-radius:7px;background:linear-gradient(135deg,var(--hsheen),var(--hchipbg));box-shadow:inset 0 0 0 1px var(--hrim)}
+.hero .total{color:var(--hink);font-weight:650;font-size:clamp(36px,11vw,50px);letter-spacing:-.04em;margin-top:18px;line-height:1.05}
 .hero .sub{font-size:12.5px;margin-top:8px;gap:6px 12px}
-.pills{gap:6px;margin-top:14px}
-.pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.hdelta:empty{display:none}
+.hdelta{align-self:flex-start;background:var(--hchipbg);border-radius:99px;padding:3px 11px;font-weight:500;box-shadow:inset 0 0 0 1px var(--hrim)}
+.hfoot{margin-top:auto!important;padding-top:16px;justify-content:space-between;color:var(--hmute)}
+.hfoot:has(#totalUsd:empty){justify-content:flex-end}
+/* 期間の変化 */
+.pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
 .pills:empty{display:none}
-.pill{border:0;background:var(--card);box-shadow:var(--shadow);padding:8px 10px;border-radius:12px;flex-direction:column;align-items:flex-start;gap:1px}
-.pill i{font-size:9.5px;letter-spacing:.14em}
-.pill b{font-size:13px}
-.chip{border-radius:10px}
-.notice{border:0;background:var(--card);box-shadow:var(--shadow);border-radius:18px;font-size:13px;line-height:1.75;padding:14px 16px;margin-top:10px}
+.pill{border:1px solid var(--rim);background:var(--panel);box-shadow:var(--shadow);padding:9px 11px;border-radius:16px;flex-direction:column;align-items:flex-start;gap:2px}
+.pill i{font:600 9.5px Inter,sans-serif;letter-spacing:.14em;color:var(--faint)}
+.pill b{font:650 14px Inter,sans-serif}
+.chip{border-radius:99px;background:var(--panel);border:1px solid var(--rim)}
+.notice{border:1px solid var(--rim);background:var(--panel);box-shadow:var(--shadow);border-radius:22px;font-size:13px;line-height:1.75;padding:14px 16px;margin-top:10px}
 .notice .step{margin-top:10px}
-.card{border:0;border-radius:24px;padding:22px 20px 20px;margin-top:12px}
-.card h2{font:600 11px/1.3 Inter,"Noto Sans JP",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
-.card .lead,.gin .lead{font-size:12.5px;line-height:1.8;color:var(--mute);margin-top:8px}
+/* カード */
+.card{border:1px solid var(--rim);background:var(--panel);box-shadow:var(--shadow);border-radius:28px;padding:22px 20px 20px;margin-top:14px}
+.card h2{font:700 20px/1.25 Inter,"Noto Sans JP",sans-serif;letter-spacing:-.02em;color:var(--ink)}
+.card .lead,.gin .lead{font-size:12.5px;line-height:1.8;color:var(--mute);margin-top:6px}
 .chd{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
-.chd span{font-size:11px;color:var(--faint)}
+.chd span{font-size:11.5px;color:var(--faint)}
 .note{font-size:11.5px;line-height:1.75;color:var(--faint)}
 .empty{font-size:13px}
-.grp{border:0;border-radius:24px;margin-top:12px}
-.grp>summary{padding:18px 20px}
-.grp .gt{font:600 16px/1.3 Inter,"Noto Sans JP",sans-serif;letter-spacing:-.005em}
-.grp .gh{font-size:12px;margin-top:3px}
-.gin h3{font:600 11px/1.3 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
 .slead{font-size:12px;color:var(--faint);margin:14px 4px 0}
-#pxTitle{font:600 24px Inter,sans-serif;letter-spacing:-.01em;text-transform:none;color:var(--ink)}
-.pxbig{font-weight:300;font-size:44px;letter-spacing:-.035em}
-.pxmine h3{font:600 11px Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+.grp{border:1px solid var(--rim);background:var(--panel);box-shadow:var(--shadow);border-radius:24px;margin-top:12px}
+.grp>summary{padding:18px 20px}
+.grp .gt{font:700 17px/1.3 Inter,"Noto Sans JP",sans-serif;letter-spacing:-.015em}
+.grp .gh{font-size:12px;margin-top:3px}
+.gin h3{font:700 14px/1.3 Inter,"Noto Sans JP",sans-serif;letter-spacing:-.005em;color:var(--ink)}
+#pxTitle{font:700 24px Inter,sans-serif;letter-spacing:-.02em}
+.pxbig{font-weight:650;font-size:42px;letter-spacing:-.04em}
+.pxmine h3{font:700 14px Inter,sans-serif}
 /* 部品 */
-.btn{border:0;background:var(--paper);font-size:14px}
-.btn.dark{background:var(--ink);color:var(--bg)}
+.btn{border:1px solid var(--line);background:var(--paper);font-size:14px;font-weight:600}
+.btn.dark{border:0;color:var(--onacc);background:var(--acc);background:linear-gradient(120deg,var(--acc),var(--acc2));box-shadow:0 10px 22px -12px var(--acc)}
 .btn.sm{min-height:34px;padding:0 15px;font-size:12.5px}
 .del,.del2,.pbtn{color:var(--faint)}
-.del2,.pbtn{border:0;background:var(--paper)}
-input,textarea,select{border:1px solid transparent;background:var(--paper);transition:border-color .2s,background-color .2s}
-input:focus,textarea:focus,select:focus{border-color:var(--soft);background:var(--card)}
+.del2,.pbtn{border:1px solid var(--line);background:var(--paper)}
+.lnk{text-decoration:none;color:var(--acc);font-weight:600;padding:6px 0}
+input,textarea,select{border:1px solid var(--line);background:var(--paper);border-radius:14px;transition:border-color .2s,box-shadow .2s}
+input:focus,textarea:focus,select:focus{outline:0;border-color:var(--acc);box-shadow:0 0 0 3px color-mix(in srgb,var(--acc) 18%,transparent)}
+.iconbtn:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline-color:var(--acc)}
+/* iPhone の日付欄は中身の幅より縮まず、隣の欄に重なる。見た目を外して幅いっぱいに収める */
+input[type=date]{-webkit-appearance:none;appearance:none;display:block;width:100%;max-width:100%;min-width:0;min-height:46px;line-height:1.3}
+input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+input[type=date]::-webkit-calendar-picker-indicator{opacity:.55}
+.field{min-width:0}
 .field label{font-size:12px}
-.autoq{border:0}
-.seg{border:0;background:var(--paper);padding:3px;border-radius:12px;margin-top:16px}
-.seg button{min-height:32px;border-radius:9px;padding:0 14px;font-size:11px}
-.seg button.on,.pxseg button.on{background:var(--raise);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08),0 3px 10px -4px rgba(0,0,0,.22)}
-.pxseg{background:var(--paper);border-radius:12px;padding:3px;gap:0}
-.pxseg button{min-height:32px;border-radius:9px;font-size:12.5px}
-.bprev{background:var(--paper);border-radius:16px}
+.autoq{border:1px solid var(--line);background:var(--paper)}
+.seg,.pxseg{border:1px solid var(--line);background:var(--paper);padding:3px;border-radius:14px;gap:0}
+.seg{margin-top:16px}
+.seg button,.pxseg button{min-height:32px;border-radius:11px;padding:0 14px;font-size:11.5px;font-weight:600}
+.seg button.on,.pxseg button.on{background:var(--ink);color:var(--bg);box-shadow:0 6px 14px -8px var(--deep)}
+.bprev{background:var(--paper);border:1px solid var(--line);border-radius:18px}
+.bprev .big b{background:linear-gradient(120deg,var(--acc),var(--acc2));-webkit-background-clip:text;background-clip:text;color:transparent}
+/* コインの丸い印 */
+.coin{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;
+  font:700 11px/1 Inter,sans-serif;letter-spacing:-.02em;color:var(--c);
+  background:var(--soft);background:color-mix(in srgb,var(--c) 15%,transparent);
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 28%,transparent)}
+.coin.c1,.coin.c2{font-size:13px}
+.coin.c3{font-size:10.5px}
+.coin.c4{font-size:9px;letter-spacing:-.04em}
 /* Assets */
-.ringbox{padding:18px 0 6px}
+.ringbox{padding:14px 0 4px}
 .ring{width:min(62vw,240px)}
 .ring .c.sel{stroke-width:22}
 .legend{font-size:11px;gap:14px;margin-top:4px}
 .rows{margin-top:8px}
-.row{grid-template-columns:8px minmax(0,1fr) auto;gap:2px 12px;padding:13px 0}
-.dot{width:8px;height:8px}
-.row .nm{font:600 14px Inter,sans-serif;letter-spacing:.02em}
+.row{grid-template-columns:36px minmax(0,1fr) auto;gap:2px 12px;padding:12px 0;border-top:1px solid var(--line)}
+.row .nm{font:700 14.5px Inter,sans-serif;letter-spacing:-.005em}
 .row .q{font-size:12px}
-.row .pct{font-size:17px;letter-spacing:-.01em}
+.row .pct{font:650 17px Inter,sans-serif;letter-spacing:-.02em}
 .row .gap{font-size:11px;color:var(--faint)}
-.bar{height:3px;margin-top:6px}
-.bar i{border-radius:3px}
-.bar b{top:-3px;bottom:-3px;width:1.5px;background:var(--mute)}
-.tgap{margin-top:4px;padding-top:12px}
+.bar{height:4px;margin-top:6px}
+.bar i{border-radius:4px}
+.bar b{top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.det{border-left-color:var(--soft)}
+.tgap{margin-top:4px;padding-top:12px;border-top:0}
 .tgap:empty{display:none}
 .tgn{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12.5px;color:var(--mute)}
-.lnk{text-decoration:none;color:var(--ink);font-weight:600;padding:6px 0}
-.pxrow{grid-template-columns:8px minmax(0,1fr) auto auto;padding:12px 0}
-.pxrow .sym{font:600 14px Inter,sans-serif;letter-spacing:.02em}
-.pxrow .p{font-size:16px}
-.pxrow .ch{font-size:12px;min-width:52px}
+.pxrow{grid-template-columns:36px minmax(0,1fr) auto auto;padding:10px 0;align-items:center}
+.pxrow .sym{font:700 14.5px Inter,sans-serif}
+.pxrow .p{font:600 15.5px Inter,sans-serif}
+.pxrow .ch{font:600 11.5px Inter,sans-serif;min-width:58px;text-align:center;padding:4px 0;border-radius:99px;background:var(--paper)}
+.skrow{grid-template-columns:36px minmax(0,1fr) auto;align-items:center}
+.skrow .coin,.row .coin{grid-row:1/3;align-self:center}
+.skin{padding-left:48px}
+.skrow .nm{font-weight:700}
+.skrow .apr2{font-weight:650;letter-spacing:-.02em}
 .hmore{display:flex;justify-content:center;margin-top:12px}
 /* Trend の一覧。行をタップするとコインごとの割合が開く */
-.hrow{grid-template-columns:minmax(0,1fr) auto auto;gap:0 12px;padding:10px 0;cursor:pointer}
+.hrow{grid-template-columns:minmax(0,1fr) auto auto;gap:0 12px;padding:10px 0;cursor:pointer;align-items:center}
 .hrow .hd{font-size:13px;color:var(--mute)}
-.hrow .hv{border:0;background:none;color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer;padding:0;text-align:right}
-.hrow .hv i{font-style:normal;font-size:11px;margin-left:8px}
+.hrow .hv{color:var(--ink);font:600 15px Inter,sans-serif;text-align:right}
+.hrow .hv i{font-style:normal;font-size:11px;margin-left:8px;font-weight:500}
 .hrow .del{min-height:32px;font-size:12px}
 .hrow .stack{height:6px;margin-top:10px}
 .hsh{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;padding-bottom:4px;font-size:12px;color:var(--mute);white-space:normal}
 .hsh i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px}
 .hlist .hrow:first-child{border-top:0}
 .hrow:active>.hd{opacity:.55}
-/* 下のタブ：浮いた丸い帯 */
+/* 下のタブ：浮いたすりガラスの帯。選んだタブには色の下地が滑る */
 .tabs{left:50%;right:auto;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(520px,calc(100% - 24px));
-  border:1px solid var(--line);border-radius:26px;padding:5px;box-shadow:0 18px 40px -18px rgba(0,0,0,.35)}
+  border:1px solid var(--rim);border-radius:26px;padding:5px;box-shadow:0 18px 40px -16px var(--deep)}
 .tabs nav{max-width:none}
-.tabs button{min-height:48px;font-size:9px;gap:3px;position:relative;z-index:1}
+.tabs button{min-height:50px;font:600 9px Inter,sans-serif;letter-spacing:.08em;gap:3px;position:relative;z-index:1}
 .tabs button svg{width:21px;height:21px}
-.tabs nav::before{top:0;bottom:0;height:auto;background:var(--paper);border-radius:21px}
+.tabs button.on{color:var(--acc)}
+.tabs nav::before{top:0;bottom:0;height:auto;border-radius:21px;background:var(--soft);background:color-mix(in srgb,var(--acc) 14%,transparent)}
+.ptr-i{border-color:var(--rim)}
+.lockt{font-weight:700}
 </style>
 <div class="tabs"><nav>
   <button class="on" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>Assets</button>
@@ -1449,7 +1496,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-13f';
+const BUILD = '2026-12-13g';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1853,7 +1900,7 @@ function renderRing(sn) {
     `<circle cx="150" cy="150" r="114" fill="none" stroke="var(--soft)" stroke-width="16"/>` +
     (has ? segs(150, 114, 16, byShare.map(x => ({k:x.k, col:x.col, f:x.r})), 'c', true) : '') +
     `<text x="150" y="130" text-anchor="middle" font-size="15" font-weight="600" letter-spacing="2" fill="${sel ? sel.col : 'var(--mute)'}" font-family="Inter" pointer-events="none">${sel ? esc(sel.sym) : ''}</text>` +
-    `<text x="150" y="174" text-anchor="middle" font-size="46" font-weight="400" letter-spacing="-1.5" fill="var(--ink)" font-family="Inter" pointer-events="none">${sel ? (sel.r * 100).toFixed(1) + '%' : '—'}</text>` +
+    `<text x="150" y="174" text-anchor="middle" font-size="46" font-weight="600" letter-spacing="-2" fill="var(--ink)" font-family="Inter" pointer-events="none">${sel ? (sel.r * 100).toFixed(1) + '%' : '—'}</text>` +
     `<text x="150" y="200" text-anchor="middle" font-size="12" fill="var(--mute)" font-family="Noto Sans JP" pointer-events="none">${sel ? '総資産に占める割合' : '価格と残高を取得すると出ます'}</text>`;
 }
 function oLines(o) {
@@ -1898,13 +1945,19 @@ function detail(k, sn) {
   return '<div class="det">' + lines.map(l => row(l)).join('') +
     (lines.length > 1 && LBL[k] ? row({n:LBL[k] + ' 合計', q:null, v:sn.v[k]}, 'tot') : '') + '</div>';
 }
+/* コインの丸い印。記号の頭4文字までを、そのコインの色の淡い丸に載せる */
+function coinTok(sym, col) {
+  /* stLINK のような小文字の頭は落として LINK に */
+  const r = String(sym || '?'), t = (r.replace(/[^A-Z0-9]/g, '') || r.replace(/[^A-Za-z0-9]/g, '').toUpperCase()).slice(0, 4) || '?';
+  return `<span class="coin c${t.length}" style="--c:${col}" aria-hidden="true">${esc(t)}</span>`;
+}
 function renderHome(sn) {
   renderRing(sn);
   const list = coinList(sn), has = sn.total > 0;
   $('rows').innerHTML = list.map(x => {
     const op = openRow.has(x.k), g = (x.r - x.t / 100) * 100;
     const sub2 = x.t > 0 && has ? `目標 ${x.t}%　${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}pt` : '';
-    return `<div class="row" data-row="${esc(x.k)}" data-sym="${esc(x.sym)}" role="button" tabindex="0" aria-expanded="${op}" aria-label="${esc(x.sym)}の内訳を${op ? '閉じる' : '開く'}"><span class="dot" style="background:${x.col}"></span>
+    return `<div class="row" data-row="${esc(x.k)}" data-sym="${esc(x.sym)}" role="button" tabindex="0" aria-expanded="${op}" aria-label="${esc(x.sym)}の内訳を${op ? '閉じる' : '開く'}">${coinTok(x.sym, x.col)}
       <div><div class="nm">${esc(x.sym)}<span class="chev" aria-hidden="true">▼</span></div><div class="q num">${esc(qty(x.q, x.d))} ${esc(x.sym)} · ${mny(x.v)}</div></div>
       <div class="r"><div class="pct">${has ? pct(x.r) : '—'}</div>${sub2 ? `<div class="gap num">${esc(sub2)}</div>` : ''}</div>
       <div class="bar"><i style="width:${Math.min(100, x.r * 100)}%;background:${x.col}"></i>${x.t > 0 ? `<b style="left:calc(${Math.min(100, x.t)}% - 1px)"></b>` : ''}</div>
@@ -1933,7 +1986,7 @@ function renderUpx(sn) {
     ? list.filter((c, i) => upxAll || i < 5).map(c => {
         const ch = P[c.id].jpy_24h_change, has = typeof ch === 'number' && isFinite(ch);
         return `<div class="pxrow" data-px="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(c.sym)}の値動きを見る">
-          <span class="dot" style="background:${c.col}"></span>
+          ${coinTok(c.sym, c.col)}
           <div class="sym">${esc(c.sym)}<span class="go" aria-hidden="true">›</span></div>
           <div class="p num">${esc(upx(P[c.id].jpy))}</div>
           <div class="ch num" style="color:${has ? (ch >= 0 ? 'var(--ok)' : 'var(--warn)') : 'var(--mute)'}">${has ? (ch >= 0 ? '+' : '−') + Math.abs(ch).toFixed(1) + '%' : '—'}</div></div>`;
@@ -2095,7 +2148,7 @@ function renderStake(sn) {
     const op = openStk.has(it.k);
     const kv = apr && it.amt ? [1, 5, 10, 20].map(y => { const a = it.amt * Math.pow(1 + apr / 100, y); return `<div><div class="k">${y}年後</div><div class="v">${qty(a, it.dk)}</div><div class="y">+${qty(a - it.amt, it.dy)}</div></div>`; }).join('') : '';
     return `<div class="skrow" data-sk="${it.k}" role="button" tabindex="0" aria-expanded="${op}" aria-controls="skd-${it.k}">
-        <span class="dot" style="background:${it.col || SCOL[it.k]}"></span>
+        ${coinTok(it.sym, it.col || SCOL[it.k])}
         <div class="nm">${esc(it.sym)}<span class="chev" aria-hidden="true">▼</span></div>
         <div class="apr2">${apr ? apr.toFixed(2) : '—'}<small>%</small></div>
         <div class="q num">${it.amt ? esc(qty(it.amt, it.dq)) + ' ' + esc(it.unit) : hold(it) > 0 ? '保有 ' + esc(qty(hold(it), it.dq)) + ' ' + esc(it.unit) + '・ステーク中の分なし' : '枚数なし'}${gain ? '　1年で +' + esc(qty(gain, it.dq)) + ' ' + esc(it.earn) : ''}</div>
@@ -2150,7 +2203,7 @@ function renderHist() {
     const pv = R[i + 1], df = pv ? h.total - pv.total : null, op = openH.has(h.d), m = hShare(h);
     return `<div class="hrow" data-hx="${esc(h.d)}" role="button" tabindex="0" aria-expanded="${op}">
       <span class="num hd">${esc(h.d.replace(/-/g, '/'))}<span class="chev" aria-hidden="true">▼</span></span>
-      <button class="num hv" data-hedit="${esc(h.d)}" aria-label="${esc(h.d)} の記録を直す">${mny(h.total)}${df != null ? `<i style="color:${df >= 0 ? 'var(--ok)' : 'var(--warn)'}">${esc(sign(df))}</i>` : ''}</button>
+      <span class="num hv">${mny(h.total)}${df != null ? `<i style="color:${df >= 0 ? 'var(--ok)' : 'var(--warn)'}">${esc(sign(df))}</i>` : ''}</span>
       <button class="del" data-del="${esc(h.d)}">削除</button>
       <div class="dwrap${op ? ' open' : ''}"${op ? '' : ' inert'}><div class="din">
         <div class="stack">${K.filter(k => m[k] > 0).map(k => `<span style="width:${m[k] * 100}%;background:${tCol(k)}" title="${esc(tSym(k))}"></span>`).join('')}</div>
@@ -2626,8 +2679,8 @@ const standalone = () => matchMedia('(display-mode: standalone)').matches || nav
 let shownTotal = null, rollRaf = 0;
 /* 桁が多くて画面の幅に入らないときだけ、総額の文字を小さくする（はみ出して横にずれるのを防ぐ）。測るのは最後の値だけ */
 function fitTotal() {
-  /* ボタンは中身の幅に広がるので、親（.hero）の幅と比べる */
-  const el = $('total'), w = el.parentElement.clientWidth; el.style.fontSize = '';
+  /* ボタンは中身の幅に広がるので、親（カード）の中身の幅と比べる */
+  const el = $('total'), pe = el.parentElement, cs = getComputedStyle(pe), w = pe.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight); el.style.fontSize = '';
   if (w && el.scrollWidth > w) el.style.fontSize = (parseFloat(getComputedStyle(el).fontSize) * w / el.scrollWidth * 0.97).toFixed(1) + 'px';
 }
 addEventListener('resize', () => fitTotal());
@@ -2654,6 +2707,9 @@ const updLabel = () => !C.t.prices ? 'まだ取得していません'
   : agoW(C.t.prices, '更新') + (C.t.pxSrc === 'cb' ? '（Coinbaseから）' : '');
 function renderTop(sn) {
   setTotal(sn.total);
+  /* カードの色は、持っている額の大きいコイン3つの色を混ぜる */
+  const gl = coinList(sn).filter(x => x.v > 0).sort((a, b) => b.v - a.v), gd = ['var(--eth)', 'var(--link)', 'var(--sol)'];
+  [0, 1, 2].forEach(i => $('hcard').style.setProperty('--g' + (i + 1), gl[i] ? gl[i].col : gd[i]));
   $('eye').setAttribute('aria-label', S.hide ? '金額を表示する' : '金額を隠す');
   $('eye').style.color = S.hide ? 'var(--ink)' : '';
   $('totalUsd').textContent = S.hide ? '' : (S.cur === 'usd' ? (sn.total ? '≈ ' + yen(sn.total) : '') : (sn.usdTotal ? '≈ ' + usd(sn.usdTotal) : ''));
@@ -2795,11 +2851,6 @@ document.addEventListener('click', e => {
     hx.setAttribute('aria-expanded', op);
     const w = hx.querySelector('.dwrap'); w.classList.toggle('open', op); w.inert = !op;
     return;
-  }
-  const he = e.target.closest('[data-hedit]');
-  if (he) {
-    const h = S.history.find(x => x.d === he.dataset.hedit);
-    if (h) { $('hDate').value = h.d; $('hTotal').value = h.total; const dt = $('hDate').closest('details'); if (dt) dt.open = true; $('hTotal').focus(); }
   }
   const db = e.target.closest('[data-delbuy]');
   if (db) {
@@ -3049,26 +3100,6 @@ bind('mEth', v => S.manual.eth = Math.max(0, num(v)));
 bind('mLink', v => S.manual.link = Math.max(0, num(v)));
 /* 目標比率は 0〜100 の整数だけ */
 $('tClear').addEventListener('click', () => { if (!confirm('目標をすべて外します（記録はそのままです）。よろしいですか？')) return; S.tgt = {}; save(); render(); renderSet(); });
-$('hSave').addEventListener('click', () => {
-  const d = $('hDate').value, t = Math.round(num($('hTotal').value)), er = $('hErr');
-  er.style.color = '';
-  /* 何も言わずに止まると押せていないように見えるので、理由を出す。未来の日は前日比や推移が狂うので入れない */
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { er.textContent = '日付を選んでください。'; $('hDate').focus(); return; }
-  if (d > dayKey()) { er.textContent = '今日より先の日付は入れられません。'; $('hDate').focus(); return; }
-  if (!(t > 0)) { er.textContent = '総資産を円で入れてください（例 3500000）。'; $('hTotal').focus(); return; }
-  const old = S.history.find(h => h.d === d);
-  const sn = window._sn || snapshot();
-  const r = old ? old.r : {btc:+sn.r.btc.toFixed(4), eth:+sn.r.eth.toFixed(4), link:+sn.r.link.toFixed(4), other:+sn.r.other.toFixed(4)};
-  const c = old ? old.c : shareC(sn);
-  const scale = old && old.total ? t / old.total : 1;
-  const q = old && old.q ? {btc:old.q.btc * scale, eth:old.q.eth * scale, link:old.q.link * scale} : {btc:sn.q.btc, eth:sn.q.eth, link:sn.q.link};
-  S.history = S.history.filter(h => h.d !== d)
-    .concat([{...(old || {}), d, total:t, r, c, q, sl:old ? old.sl : (C.bal.stlink || 0), sq:old ? old.sq : {}, at:Date.now()}])
-    .sort((a, b) => dcmp(a.d, b.d));
-  if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
-  save(); render();
-  er.style.color = 'var(--mute)'; er.textContent = d.replace(/-/g, '/') + ' の記録を保存しました。';
-});
 $('bSave').addEventListener('click', bSave);
 $('bkNag').addEventListener('change', e => { S.bkNag = e.target.checked; if (S.bkNag) S.bkSnooze = 0; save(); renderTop(window._sn || snapshot()); });
 $('bCancel').addEventListener('click', () => { bReset(); renderPlan(); });
@@ -3180,7 +3211,7 @@ function applyTheme() {
   const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.content = dark ? '#08090b' : '#f3f3f0';
+  if (m) m.content = dark ? '#06070b' : '#eceef4';
   $('theme').setAttribute('aria-label', dark ? 'ライトに切り替え' : 'ダークに切り替え');
   return dark;
 }
