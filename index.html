@@ -165,6 +165,7 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
 .bar{grid-column:2/4;height:6px;background:var(--soft);border-radius:6px;position:relative;overflow:visible}
 .bar i{position:absolute;inset:0 auto 0 0;border-radius:6px}
 .bar b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink);border-radius:2px}
+.legend[hidden]{display:none}
 .legend{display:flex;gap:16px;justify-content:center;font-size:12px;color:var(--mute);margin-top:4px}
 .legend span::before{content:"";display:inline-block;width:14px;height:2px;background:var(--ink);vertical-align:middle;margin-right:6px}
 .legend span.cur::before{height:6px;border-radius:3px;background:var(--other)}
@@ -184,7 +185,7 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
     <h2 id="homeTitle">Allocation</h2>
     <p class="lead" id="homeLead">コインごとに、総資産に占める割合です。太い輪が今、外側の細い輪が目標（BTC・ETH・LINK・その他）。行をタップすると内訳が出ます。</p>
     <div class="ringbox"><svg class="ring" id="ring" viewBox="0 0 300 300" role="img" aria-label="コインごとの割合と目標"></svg></div>
-    <div class="legend"><span>目標</span><span class="cur">今</span></div>
+    <div class="legend" id="ringLeg"><span>目標</span><span class="cur">今</span></div>
     <div class="rows" id="rows"></div>
     <div class="tgap" id="tgap"></div>
   </div>
@@ -273,6 +274,8 @@ html.pxscrub .pxtip{opacity:0}
 .buyrow{display:grid;grid-template-columns:14px minmax(0,1fr) auto;gap:2px 12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
 .buyrow .yen{font:500 22px Inter,sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .buyrow .q{font-size:13px;color:var(--mute);grid-column:2/4;white-space:normal;overflow-wrap:anywhere}
+.buyrow .tg{font-size:11px;color:var(--faint);margin-left:8px;font-weight:400}
+.lnk{border:0;background:none;padding:4px 0 4px 6px;color:var(--ink);font:500 12px "Noto Sans JP",sans-serif;cursor:pointer;text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--line)}
 .after{margin-top:14px;font-size:13px;color:var(--mute)}
 .after .stack{display:flex;height:10px;border-radius:6px;overflow:hidden;margin:8px 0 6px}
 .note{font-size:12px;color:var(--mute);margin-top:12px}
@@ -285,11 +288,29 @@ html.pxscrub .pxtip{opacity:0}
 .plrow .big{font:500 19px Inter,sans-serif;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
 .blrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 0;border-top:1px solid var(--line);font-size:14px}
 .warn{font-size:12px;color:var(--warn);margin-top:10px}
+.field .fseg{margin-top:0}
+.fseg.mini button{min-height:28px;padding:0 12px;font-size:11px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:13px;color:var(--mute);margin-top:16px;cursor:pointer}
+.chk[hidden]{display:none}
+.chk input{width:20px;height:20px;flex:none;margin:1px 0 0;padding:0;accent-color:var(--ink)}
+.bprev{margin-top:16px;padding:14px;border-radius:14px;background:var(--paper);display:grid;gap:8px}
+.bprev:empty{display:none}
+.bprev div{display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--mute)}
+.bprev b{font:500 15px Inter,sans-serif;color:var(--ink);font-variant-numeric:tabular-nums;text-align:right}
+.bprev .big b{font-size:20px}
+.blrow2{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-top:1px solid var(--line);cursor:pointer}
+.blrow2:first-child{border-top:0}
+.blrow2 .t{display:flex;gap:10px;align-items:baseline;font-size:14px}
+.blrow2 .t .num:last-child{margin-left:auto;font-weight:500}
+.blrow2 .s{grid-column:1;font-size:12px;color:var(--mute);white-space:normal;overflow-wrap:anywhere;min-width:0;line-height:1.6}
+.blrow2 .t{min-width:0}
+.blrow2 .del{grid-column:2;grid-row:1/3}
+.blrow2.ed{background:var(--paper);border-radius:12px;padding-left:10px;padding-right:10px}
 </style>
 <section class="view" id="v-plan">
   <div class="card">
     <h2>Monthly Plan</h2>
-    <p class="lead">売らずに、目標より足りないコインに多く回します。その他は自分で管理するので対象外です。</p>
+    <p class="lead">目標を決めたコインのうち、足りないものに多く回します（売りません）。目標を決めていないコインには回しません。</p>
     <div class="amt"><span>¥</span><input id="monthly" inputmode="numeric" class="num" aria-label="今月の積立額（円）"></div>
     <div class="step">
       <button class="btn sm" data-amt="-10000">−1万</button><button class="btn sm" data-amt="-1000">−1千</button>
@@ -297,9 +318,31 @@ html.pxscrub .pxtip{opacity:0}
     </div>
     <div class="buy" id="buy"></div>
     <div class="after" id="after"></div>
-    <div class="step"><button class="btn dark" id="doBuy">この内容で買った</button></div>
-    <p class="note">1,000円単位に丸めています。ドルと枚数は今の価格での目安です。買ったあとの枚数はウォレットから自動で数えるので、ここで枚数を入れる必要はありません。「この内容で買った」は、元本と損益を出すための記録です。</p>
+    <p class="note">1,000円単位に丸めています。ドルと枚数は今の価格での目安です。取引所で買ったら、下の Add Buy に約定の内容を入れてください。</p>
     <p class="note" id="eta"></p>
+  </div>
+  <div class="card" id="bcard">
+    <h2>Add Buy</h2>
+    <p class="lead">取引所の約定履歴を見ながら、そのまま入れてください。払った額が元本になり、ウォレットに届く枚数と平均取得単価をここで出します。</p>
+    <div id="bFrom"></div>
+    <div class="grid2">
+      <div class="field"><label for="bDate">約定日</label><input id="bDate" type="date"></div>
+      <div class="field"><label for="bCoin">コイン</label><select id="bCoin"></select></div>
+    </div>
+    <div class="field"><label>払った通貨</label><div class="seg fseg" role="tablist"><button data-bcur="usd">$ USD</button><button data-bcur="jpy">¥ JPY</button></div></div>
+    <div class="grid2">
+      <div class="field"><label for="bQty">買った枚数</label><input id="bQty" inputmode="decimal" class="num" autocomplete="off"></div>
+      <div class="field"><label for="bPx" id="bPxL">1枚の約定価格</label><input id="bPx" inputmode="decimal" class="num" autocomplete="off"></div>
+    </div>
+    <div class="field"><div class="flab"><label for="bFee">取引手数料</label><div class="seg fseg mini" role="tablist"><button data-bfee="cur" id="bFeeCur">$</button><button data-bfee="coin">枚数</button></div></div><input id="bFee" inputmode="decimal" class="num" autocomplete="off" placeholder="無ければ空"></div>
+    <div class="grid2">
+      <div class="field"><label for="bSend">送金手数料（枚数）</label><input id="bSend" inputmode="decimal" class="num" autocomplete="off" placeholder="無ければ空"></div>
+      <div class="field" id="bFxF"><label for="bFx">その日の1ドル（円）</label><input id="bFx" inputmode="decimal" class="num" autocomplete="off"></div>
+    </div>
+    <label class="chk" id="bWaitL"><input type="checkbox" id="bWait"><span>まだウォレットに届いていない（届いたときに「増えました」と聞かずに、この記録と突き合わせます）</span></label>
+    <div class="bprev" id="bPrev"></div>
+    <div class="step"><button class="btn dark" id="bSave">記録する</button><button class="btn" id="bCancel" hidden>やめる</button></div>
+    <p class="err" id="bErr" role="alert"></p>
   </div>
   <div class="card">
     <h2>Cost &amp; P/L</h2>
@@ -308,6 +351,7 @@ html.pxscrub .pxtip{opacity:0}
   </div>
   <div class="card">
     <h2>Buy Log</h2>
+    <p class="lead">行をタップすると、上の Add Buy で直せます。</p>
     <div id="buylist"></div>
   </div>
 </section>
@@ -418,6 +462,9 @@ textarea{min-height:96px;font-size:13px}
 .ostack{display:grid;gap:6px}
 .orow span{font-weight:500}
 .sum{font-size:13px;margin-top:8px}
+.tin{display:flex;align-items:center;gap:6px}
+.tin span{color:var(--mute);font-size:13px}
+#tgts .orow input{padding:9px 12px}
 .priv{font-size:13px;color:var(--mute);background:var(--paper);border-radius:14px;padding:12px 14px;margin-top:14px}
 .autoq{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--paper);border:1px solid var(--line);border-radius:12px;padding:11px 12px;color:var(--mute)}
 .autoq i{font-style:normal;font-size:11px;color:var(--ok);border:1px solid var(--ok);border-radius:99px;padding:1px 8px}
@@ -496,11 +543,6 @@ textarea{min-height:96px;font-size:13px}
         <div class="step"><button class="btn sm" id="ncAdd">追加する</button></div>
         <p class="err" id="ncErr"></p>
       </details>
-      <details style="margin-top:12px">
-        <summary style="font-size:13px;color:var(--mute);cursor:pointer;min-height:36px">「その他」の中での目標比率</summary>
-        <p class="note">その他10%の中を、さらにどう分けたいかです。数字の比で入れれば合計100にしなくても構いません（例 3・2・1）。1つでも入れると Assets の内訳にズレが出ます。空にすると出ません。</p>
-        <div id="otargets"></div>
-      </details>
       </section>
     </div>
   </details>
@@ -510,13 +552,10 @@ textarea{min-height:96px;font-size:13px}
       <section class="sub">
 
       <h3>Target Mix</h3>
-      <div class="grid4">
-        <div class="field"><label for="tBtc">BTC %</label><input id="tBtc" inputmode="numeric"></div>
-        <div class="field"><label for="tEth">ETH %</label><input id="tEth" inputmode="numeric"></div>
-        <div class="field"><label for="tLink">LINK %</label><input id="tLink" inputmode="numeric"></div>
-        <div class="field"><label for="tOther">その他 %</label><input id="tOther" inputmode="numeric"></div>
-      </div>
+      <p class="lead">目標にしたいコインにだけ、総資産に占める % を入れます。空のコインは目標なしで、積立では買い足しません。全部空でも使えます（そのときは Plan の振り分けが出ないだけです）。コインは Holdings の Other Coins で増やせます。</p>
+      <div id="tgts"></div>
       <div class="sum" id="tSum"></div>
+      <div class="step"><button class="btn sm" id="tClear">目標をすべて外す</button></div>
       </section>
       <section class="sub">
 
@@ -822,7 +861,7 @@ const HKEEP = 800;
 /* 初期値に実データを入れないこと。アドレスと枚数はこのスマホのlocalStorageにだけ入る */
 const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
   stakedEth:0, stakedSol:0, manual:{btc:0, eth:0, link:0},
-  others:OTHER_DEF, gone:[], target:{btc:30, eth:20, link:40, other:10}, otherTarget:{}, monthly:10000,
+  others:OTHER_DEF, gone:[], tgt:{}, monthly:10000,
   aprOverride:{eth:null, link:null, sol:null, trx:null},
   history:[], view:'home', hmode:'pct', hdays:90, theme:'auto', haptic:true,
   pcoin:'bitcoin', pdays:30,   /* 価格グラフで見ているコインと期間 */
@@ -936,15 +975,33 @@ function migrate() {
   if (S.cur !== 'usd') S.cur = 'jpy';
   if (S.sort !== 'fixed') S.sort = 'value';
   if (![0, 5, 10, 30, 60].includes(+S.interval)) S.interval = 10;
-  S.buys = (Array.isArray(S.buys) ? S.buys : []).filter(b => b && b.d && MAIN.some(c => c.k === b.k) && +b.yen > 0)
-    .map(b => ({d:b.d, k:b.k, yen:Math.round(+b.yen), q:+b.q || 0}))
+  /* 買った記録。その他のコインは 'o:<id>'。約定の内容（gq・px・手数料・為替）と、届くのを待つ印 w も残す
+     （以前はここで {d, k, yen, q} 以外を捨てていて、開き直すと w が消えていた） */
+  const pos = v => +v > 0 ? +v : 0;
+  S.buys = (Array.isArray(S.buys) ? S.buys : []).filter(b => b && /^\d{4}-\d{2}-\d{2}$/.test(b.d) && /^(btc|eth|link|o:[a-z0-9-]+)$/.test(b.k) && +b.yen > 0)
+    .map(b => {
+      const o = {d:b.d, k:b.k, yen:Math.round(+b.yen), q:+b.q || 0};
+      if (pos(b.px)) Object.assign(o, {px:pos(b.px), gq:pos(b.gq) || o.q, cur:b.cur === 'jpy' ? 'jpy' : 'usd', fee:pos(b.fee), feeIn:b.feeIn === 'coin' ? 'coin' : 'cur', send:pos(b.send)});
+      if (pos(b.px) && b.cur !== 'jpy' && pos(b.fx)) o.fx = pos(b.fx);
+      if (pos(b.w)) o.w = +b.w;
+      return o;
+    })
     .sort((a, b) => a.d < b.d ? -1 : 1);
   if (!S.openCost || typeof S.openCost !== 'object') S.openCost = {};
   MAIN.forEach(c => { const o = S.openCost[c.k]; S.openCost[c.k] = {yen:Math.max(0, num(o && o.yen)), q:Math.max(0, num(o && o.q))}; });
   if (!S.wq || typeof S.wq !== 'object' || Array.isArray(S.wq)) S.wq = {};
   if (!Array.isArray(S.wnew)) S.wnew = [];
   S.wnew = S.wnew.filter(x => x && MAIN.some(c => c.k === x.k) && num(x.q) > 0);
-  if (!S.otherTarget || typeof S.otherTarget !== 'object') S.otherTarget = {};
+  /* 目標はコインごと（S.tgt = {キー: %}）。決めなくてもよい。
+     以前の S.target（BTC・ETH・LINK・その他の4分類）からは、BTC・ETH・LINK だけを引き継ぐ（その他は積立の対象外だったので） */
+  if (!S.tgt || typeof S.tgt !== 'object' || Array.isArray(S.tgt)) S.tgt = {};
+  if (!S.tgtV) {
+    const o = S.target && typeof S.target === 'object' ? S.target : null;
+    if (o && !Object.keys(S.tgt).length) ['btc', 'eth', 'link'].forEach(k => { const v = num(o[k]); if (v > 0) S.tgt[k] = Math.min(100, v); });
+    S.tgtV = 1;
+  }
+  delete S.target; delete S.otherTarget;
+  Object.keys(S.tgt).forEach(k => { const v = num(S.tgt[k]); if (v > 0 && /^(btc|eth|link|o:[a-z0-9-]+)$/.test(k)) S.tgt[k] = Math.min(100, v); else delete S.tgt[k]; });
   if (!S.addrName || typeof S.addrName !== 'object') S.addrName = {};
   S.maskAddr = S.maskAddr === true;
   S.pxTip = S.pxTip === true;
@@ -1316,7 +1373,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-13b';
+const BUILD = '2026-12-13c';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1432,13 +1489,12 @@ function watchWallet(keys) {
   });
   save();
 }
-/* 記録を勧めるお知らせ。払った額は見積もりを入れておき、直せるようにする（取引所ではドルで払うため） */
+/* 記録を勧めるお知らせ。「記録する」で Plan の Add Buy を、届いた枚数と日付を入れて開く */
 function wnewHtml() {
   return S.wnew.map((x, i) => {
     const c = MAIN.find(m => m.k === x.k), d = new Date(x.at);
-    return `<div class="notice">${esc(c.sym)} がウォレットで ${esc(qty(x.q, x.k === 'link' ? 2 : 6))} ${esc(c.sym)} 増えました（${d.getMonth() + 1}/${d.getDate()}、その時の価格で約 ${mny(x.yen)}）。取引所で買った分なら、払った額を記録すると元本と損益に入ります。
-      <div class="field" style="margin-top:10px"><label for="wnY${i}">払った額（円・手数料込み）</label><input id="wnY${i}" data-wny="${i}" inputmode="numeric" class="num" value="${S.hide ? '' : Math.round(x.yen)}" placeholder="${S.hide ? '空のままなら見積もりで記録' : ''}"></div>
-      <div><button class="btn sm dark" data-wnok="${i}">買った分として記録</button> <button class="btn sm" data-wnno="${i}">買った分ではない</button></div></div>`;
+    return `<div class="notice">${esc(c.sym)} がウォレットで ${esc(qty(x.q, x.k === 'link' ? 2 : 6))} ${esc(c.sym)} 増えました（${d.getMonth() + 1}/${d.getDate()}、いまの価格で約 ${mny(x.yen)}）。取引所で買った分なら、約定の内容を記録すると元本と損益に入ります。
+      <div class="step"><button class="btn sm dark" data-wnok="${i}">記録する</button><button class="btn sm" data-wnno="${i}">買った分ではない</button></div></div>`;
   }).join('');
 }
 
@@ -1469,27 +1525,31 @@ function snapshot() {
   return {q, v, r, total, usdTotal, others,
     px:{btc:px('bitcoin'), eth:px('ethereum'), link:px('chainlink'), sol:px('solana'), trx:px('tron')}};
 }
-function plan(sn, amount) {
+/* 目標の振り分け。目標を決めたコインだけに、足りない分の大きさで 1,000円単位に分ける（売らない）。
+   v はコインのキーごとの今の金額、total は総資産 */
+function allot(v, total, amount) {
   const A = Math.max(0, Math.floor(num(amount) / 1000) * 1000);
-  const T = S.target, tm = T.btc + T.eth + T.link, newT = sn.total + A;
-  const need = {};
-  MAIN.forEach(c => need[c.k] = Math.max(0, T[c.k] / 100 * newT - sn.v[c.k]));
-  const sumNeed = need.btc + need.eth + need.link;
-  const raw = {};
-  /* BTC・ETH・LINK の目標が全部0なら、振り分ける先が無い（割り算で NaN にしない） */
+  const K = tgtKeys(), T = {}; K.forEach(k => T[k] = tgtOf(k));
+  const tm = K.reduce((a, k) => a + T[k], 0), newT = total + A;
+  const need = {}; K.forEach(k => need[k] = Math.max(0, T[k] / 100 * newT - (v[k] || 0)));
+  const sumNeed = K.reduce((a, k) => a + need[k], 0);
+  /* 目標が全部0（＝決めていない）なら、振り分ける先が無い（割り算で NaN にしない） */
   const share = k => tm > 0 ? T[k] / tm : 0;
-  MAIN.forEach(c => raw[c.k] = sumNeed >= A ? (sumNeed ? A * need[c.k] / sumNeed : A * share(c.k)) : need[c.k] + (A - sumNeed) * share(c.k));
-  const units = A / 1000, out = {};
-  const parts = MAIN.map(c => ({k:c.k, f:raw[c.k] / 1000}));
+  const raw = {}; K.forEach(k => raw[k] = sumNeed >= A ? (sumNeed ? A * need[k] / sumNeed : A * share(k)) : need[k] + (A - sumNeed) * share(k));
+  const out = {}, parts = K.map(k => ({k, f:raw[k] / 1000}));
   parts.forEach(p => out[p.k] = Math.floor(p.f));
-  let left = tm > 0 ? units - parts.reduce((s, p) => s + out[p.k], 0) : 0;
+  let left = tm > 0 ? A / 1000 - parts.reduce((a, p) => a + out[p.k], 0) : 0;
   parts.sort((a, b) => (b.f % 1) - (a.f % 1)).forEach(p => { if (left > 0) { out[p.k]++; left--; } });
-  MAIN.forEach(c => out[c.k] *= 1000);
-  const v2 = {...sn.v}; MAIN.forEach(c => v2[c.k] += out[c.k]);
-  /* 分母は実際に振り分けた分だけ足す（ふだんは A と同じ。振り分け先が無いときに比率の合計が100%を割らないように） */
-  const t2 = sn.total + out.btc + out.eth + out.link;
-  const r2 = {}; for (const k in v2) r2[k] = t2 ? v2[k] / t2 : 0;
-  return {A, out, r2};
+  K.forEach(k => out[k] *= 1000);
+  return {A, K, out, spent:K.reduce((a, k) => a + out[k], 0)};
+}
+const vmapOf = sn => { const v = {}; MAIN.forEach(c => v[c.k] = sn.v[c.k]); (sn.others || []).forEach(o => v['o:' + o.id] = o.v); return v; };
+function plan(sn, amount) {
+  const v = vmapOf(sn), p = allot(v, sn.total, amount);
+  /* 分母は実際に振り分けた分だけ足す（振り分け先が無いときに比率の合計が100%を割らないように） */
+  const t2 = sn.total + p.spent, r2 = {};
+  Object.keys(v).forEach(k => r2[k] = t2 ? (v[k] + (p.out[k] || 0)) / t2 : 0);
+  return {...p, r2};
 }
 
 /* 投資元本（Cost Basis + 買った記録）。
@@ -1504,7 +1564,7 @@ function costOf(k) {
    gap：'more' ウォレットが記録より1割以上多い（記録前から持っていた分の元本が入っていない）／
         'less' 1割以上少ない（まだウォレットに移していない分がある）／'none' 元本の記録がない */
 function costView(k, sn) {
-  const ci = costOf(k), q = sn.q[k], now = sn.v[k];
+  const c = coinInfo(k, sn) || {q:0, v:0}, ci = costOf(k), q = c.q, now = c.v;
   const r = ci.q > 0 ? q / ci.q : 0;
   const gap = ci.yen <= 0 ? (q > 0 ? 'none' : '') : ci.q <= 0 ? '' : r > 1.1 ? 'more' : r < 0.9 ? 'less' : '';
   /* まだ大半を取引所に置いているとき（less）は、元本÷少ない枚数で平均が跳ね上がるだけなので出さない */
@@ -1521,34 +1581,108 @@ function dupManual(k) {
 /* 今の積立額を続けたとき、BTC・ETH・LINKが目標比率に収まるまで何ヶ月か。
    価格は今のまま変わらないものとして数える（あくまで目安） */
 function etaMonths(sn) {
-  if (!sn.total || !(S.monthly >= 1000)) return null;
-  const v = {...sn.v}; let tot = sn.total;
+  const K = tgtKeys();
+  if (!sn.total || !(S.monthly >= 1000) || !K.length) return null;
+  const v = vmapOf(sn); let tot = sn.total;
   for (let m = 1; m <= 600; m++) {
-    const p = plan({total:tot, v, px:sn.px}, S.monthly);
-    MAIN.forEach(c => v[c.k] += p.out[c.k]);
-    tot += p.A;
-    if (MAIN.every(c => Math.abs(v[c.k] / tot * 100 - S.target[c.k]) <= 0.5)) return m;
+    const p = allot(v, tot, S.monthly);
+    K.forEach(k => v[k] = (v[k] || 0) + p.out[k]);
+    tot += p.spent;
+    if (K.every(k => Math.abs((v[k] || 0) / tot * 100 - tgtOf(k)) <= 0.5)) return m;
   }
-  /* 50年で届かなければ 600（画面は「50年以上かかります」）。null は「積立額が足りない」の意味に使っている */
+  /* 50年で届かなければ 600（画面は「50年以上かかります」）。null は「積立額が足りない／目標が無い」の意味に使っている */
   return 600;
 }
-function recordBuy(sn) {
-  const p = plan(sn, S.monthly), d = dayKey();
-  let any = false;
-  MAIN.forEach(c => {
-    const y = p.out[c.k]; if (!(y > 0)) return;
-    const q = sn.px[c.k] ? y / sn.px[c.k] : 0;
-    /* q は押したときの価格での目安。実際の枚数はウォレットから数える（ドル建てで買い、送金手数料も引かれるので一致しない）。
-       以前は「手入力の枚数にも足す」があったが、ウォレットに移すと二重に数えるのでやめた */
-    /* w：ウォレットに届くのを待っている印（押した時刻）。届いたら watchWallet() が外す。これがあるうちは、届いた分を「記録しますか」と聞かない */
-    S.buys.push({d, k:c.k, yen:y, q, w:Date.now()});
-    any = true;
-  });
-  if (!any) return false;
-  S.buys.sort((a, b) => dcmp(a.d, b.d));
-  save(); render(); buzz(1);
-  return true;
+/* ---------- 買った記録（Add Buy） ----------
+   取引所の約定内容をそのまま入れてもらう。払った額（約定金額＋取引手数料）が元本、
+   買った枚数から枚数で引かれた手数料と送金手数料を引いたものが、ウォレットに届く枚数。
+   S.buys の1件：{d, k, yen:元本（円）, q:届く枚数, gq:買った枚数, px:1枚の価格, cur:'usd'|'jpy', fee, feeIn:'cur'|'coin', send:送金手数料（枚数）, fx:1ドルの円, w?}
+   以前の記録（「この内容で買った」やお知らせから付けたもの）は {d, k, yen, q} だけで、q は目安 */
+const bf = {cur:'usd', fee:'cur', edit:-1, wn:null};
+function bCalc() {
+  const k = $('bCoin').value, q = num($('bQty').value), px = num($('bPx').value), fee = num($('bFee').value), send = num($('bSend').value);
+  const fx = bf.cur === 'usd' ? num($('bFx').value) : 1;
+  const paid = q * px + (bf.fee === 'cur' ? fee : 0);
+  return {k, d:$('bDate').value, q, px, fee, send, fx, paid, yen:paid * fx, net:q - (bf.fee === 'coin' ? fee : 0) - send};
 }
+function bPreview() {
+  const r = bCalc(), sym = r.k ? symOf(r.k) : '';
+  if (!(r.q > 0) || !(r.px > 0)) { $('bPrev').innerHTML = ''; return; }
+  $('bPrev').innerHTML =
+    `<div class="big"><span>払った額（元本）</span><b>${r.fx > 0 ? mny(r.yen) : '—'}</b></div>` +
+    (bf.cur === 'usd' && !S.hide ? `<div><span>ドルでは</span><b>${'$' + r.paid.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}</b></div>` : '') +
+    `<div><span>ウォレットに届く枚数</span><b>${r.net > 0 ? esc(qty(r.net, 8)) + ' ' + esc(sym) : '—'}</b></div>` +
+    `<div><span>取得単価（手数料込み）</span><b>${r.net > 0 && r.fx > 0 ? mny(r.yen / r.net) : '—'}</b></div>`;
+}
+/* 選べるコイン：BTC・ETH・LINK と、その他のコイン全部 */
+function renderBuyForm() {
+  const sel = $('bCoin'), cur = sel.value;
+  const opts = allKeys().map(k => `<option value="${esc(k)}">${esc(symOf(k))}</option>`).join('');
+  if (sel.dataset.o !== opts) { sel.innerHTML = opts; sel.dataset.o = opts; if (cur && allKeys().includes(cur)) sel.value = cur; }
+  if (!$('bDate').value) $('bDate').value = dayKey();
+  if (!$('bFx').value && rate() > 0) $('bFx').value = (1 / rate()).toFixed(2);
+  document.querySelectorAll('[data-bcur]').forEach(b => b.classList.toggle('on', b.dataset.bcur === bf.cur));
+  document.querySelectorAll('[data-bfee]').forEach(b => b.classList.toggle('on', b.dataset.bfee === bf.fee));
+  const cs = bf.cur === 'usd' ? '$' : '¥';
+  $('bPxL').textContent = '1枚の約定価格（' + cs + '）'; $('bFeeCur').textContent = cs;
+  $('bFxF').hidden = bf.cur !== 'usd';
+  $('bWaitL').hidden = !!bf.wn;
+  $('bSave').textContent = bf.edit >= 0 ? '直す' : '記録する';
+  $('bCancel').hidden = !(bf.edit >= 0 || bf.wn);
+  const x = bf.wn && S.wnew.find(w => w.at === bf.wn.at && w.k === bf.wn.k);
+  $('bFrom').innerHTML = bf.edit >= 0 ? '<p class="note" style="margin-top:0">記録を直しています。</p>'
+    : x ? `<p class="note" style="margin-top:0">ウォレットに届いた ${esc(qty(x.q, 8))} ${esc(symOf(x.k))} の記録です。取引所の約定の枚数・価格・手数料を入れてください（送金手数料を引いた残りが届いた枚数になります）。</p>` : '';
+  bPreview();
+}
+function bReset() {
+  bf.edit = -1; bf.wn = null;
+  ['bQty', 'bPx', 'bFee', 'bSend'].forEach(id => $(id).value = '');
+  $('bDate').value = dayKey(); $('bWait').checked = true; $('bErr').textContent = '';
+}
+/* 記録の入口：Plan の行・お知らせ・Buy Log の行から。フォームを埋めて、そこまでスクロールする */
+function bOpen(o) {
+  bReset();
+  if (o.k) $('bCoin').value = o.k;
+  if (o.d) $('bDate').value = o.d;
+  if (o.q) $('bQty').value = +o.q.toFixed(8);
+  if (o.wn) { bf.wn = o.wn; $('bWait').checked = false; }
+  if (o.edit != null) {
+    const b = S.buys[o.edit]; bf.edit = o.edit;
+    $('bCoin').value = b.k; $('bDate').value = b.d; $('bWait').checked = !!b.w;
+    if (b.px > 0) {
+      bf.cur = b.cur === 'jpy' ? 'jpy' : 'usd'; bf.fee = b.feeIn === 'coin' ? 'coin' : 'cur';
+      $('bQty').value = b.gq || b.q; $('bPx').value = b.px; $('bFee').value = b.fee || ''; $('bSend').value = b.send || '';
+      if (b.fx) $('bFx').value = b.fx;
+    } else { bf.cur = 'jpy'; bf.fee = 'cur'; $('bQty').value = +(+b.q).toFixed(8); $('bPx').value = b.q > 0 ? Math.round(b.yen / b.q) : ''; }
+  }
+  if (S.view !== 'plan') show('plan');
+  renderPlan(window._sn || snapshot());
+  setTimeout(() => { $('bcard').scrollIntoView({block:'start', behavior:'smooth'}); }, 60);
+  setTimeout(() => { const t = $(o.edit != null ? 'bQty' : o.q ? 'bPx' : 'bQty'); if (t && matchMedia('(hover:hover)').matches) t.focus(); }, 420);
+}
+function bSave() {
+  const r = bCalc(), er = $('bErr');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.d)) { er.textContent = '約定日を入れてください。'; return; }
+  if (r.d > dayKey()) { er.textContent = '今日より先の日付は入れられません。'; return; }
+  if (!r.k || !allKeys().includes(r.k)) { er.textContent = 'コインを選んでください。'; return; }
+  if (!(r.q > 0)) { er.textContent = '買った枚数を入れてください。'; return; }
+  if (!(r.px > 0)) { er.textContent = '1枚の約定価格を入れてください。'; return; }
+  if (bf.cur === 'usd' && !(r.fx > 0)) { er.textContent = 'その日の1ドルが何円かを入れてください（取引所や銀行の明細の値）。'; return; }
+  if (!(r.net > 0)) { er.textContent = '手数料を引くと枚数が0以下になります。枚数と手数料を確かめてください。'; return; }
+  const b = {d:r.d, k:r.k, yen:Math.round(r.yen), q:r.net, gq:r.q, px:r.px, cur:bf.cur, fee:r.fee, feeIn:bf.fee, send:r.send};
+  if (bf.cur === 'usd') b.fx = r.fx;
+  /* まだ届いていない分は、届いたときに watchWallet() が突き合わせる（BTC・ETH・LINK だけ見張っている） */
+  if (!bf.wn && $('bWait').checked && MAIN.some(c => c.k === r.k)) b.w = bf.edit >= 0 && S.buys[bf.edit].w ? S.buys[bf.edit].w : Date.now();
+  if (bf.edit >= 0 && S.buys[bf.edit]) S.buys[bf.edit] = b; else S.buys.push(b);
+  if (bf.wn) S.wnew = S.wnew.filter(w => !(w.at === bf.wn.at && w.k === bf.wn.k));
+  S.buys.sort((a, b2) => dcmp(a.d, b2.d));
+  const was = bf.edit >= 0;
+  bReset(); save(); render(); buzz(1);
+  er.textContent = '';
+  $('eta').textContent = '';
+  $('bFrom').innerHTML = `<p class="note" style="margin-top:0;color:var(--ok)">${was ? '直しました。' : '記録しました。'}下の Buy Log に入っています。</p>`;
+}
+
 /* 年ごとのまとめ。入金は買った記録から、増減はその年の最初と最後の記録から */
 function yearly() {
   const by = {};
@@ -1641,12 +1775,34 @@ function ocol(o) {
   const i = S.others.findIndex(x => x.id === o.id);
   return 'var(--x' + ((Math.max(0, i) % XN) + 1) + ')';
 }
-/* Assets の主役：コインごとの割合。BTC・ETH・LINK はいつも出し、その他は持っているものだけ1枚ずつ */
+/* コインのキー：BTC・ETH・LINK は 'btc' / 'eth' / 'link'、その他は 'o:<CoinGecko の id>' */
+function coinInfo(k, sn) {
+  const c = MAIN.find(m => m.k === k);
+  if (c) return {k, sym:c.sym, id:c.cg, col:COL[k], q:sn.q[k], v:sn.v[k], px:sn.px[k], d:k === 'link' ? 2 : 6, main:true};
+  const o = (sn.others || []).find(x => 'o:' + x.id === k);
+  return o ? {k, sym:o.sym, id:o.id, col:ocol(o), q:o.q, v:o.v, px:o.p, d:o.q >= 1000 ? 2 : 6, o} : null;
+}
+const allKeys = () => MAIN.map(c => c.k).concat(S.others.map(o => 'o:' + o.id));
+const symOf = k => { const c = MAIN.find(m => m.k === k); if (c) return c.sym; const o = S.others.find(x => 'o:' + x.id === k); return o ? o.sym : String(k).replace(/^o:/, '').toUpperCase(); };
+const colOf = k => COL[k] || (S.others.find(x => 'o:' + x.id === k) ? ocol(S.others.find(x => 'o:' + x.id === k)) : 'var(--other)');
+const decOf = k => k === 'btc' || k === 'eth' ? 6 : k === 'link' ? 2 : 4;
+/* 目標（S.tgt）。決めていないコインは 0 ＝ 目標なし。全部空でもよい */
+const tgtOf = k => num(S.tgt && S.tgt[k]) > 0 ? num(S.tgt[k]) : 0;
+const tgtKeys = () => allKeys().filter(k => tgtOf(k) > 0);
+const tgtSum = () => tgtKeys().reduce((a, k) => a + tgtOf(k), 0);
+/* Trend・vs Target は記録が4分類（BTC・ETH・LINK・その他）なので、目標もそれに束ねる。決めていなければ null */
+function catT() {
+  const K = tgtKeys(); if (!K.length) return null;
+  const t = {btc:tgtOf('btc'), eth:tgtOf('eth'), link:tgtOf('link'), other:0};
+  K.forEach(k => { if (k.indexOf('o:') === 0) t.other += tgtOf(k); });
+  return t;
+}
+/* Assets の主役：コインごとの割合。BTC・ETH・LINK はいつも出し、その他は持っているか目標を決めたものだけ1枚ずつ */
 function coinList(sn) {
-  const main = MAIN.map(c => ({k:c.k, sym:c.sym, col:COL[c.k], q:sn.q[c.k], v:sn.v[c.k], d:c.k === 'link' ? 2 : 6, main:true}));
-  const oth = sn.others.filter(o => o.v > 0 || o.q > 0).map(o => ({k:'o:' + o.id, sym:o.sym, col:ocol(o), q:o.q, v:o.v, d:o.q >= 1000 ? 2 : 6, o}))
+  const main = MAIN.map(c => coinInfo(c.k, sn));
+  const oth = sn.others.filter(o => o.v > 0 || o.q > 0 || tgtOf('o:' + o.id) > 0).map(o => coinInfo('o:' + o.id, sn))
     .sort((a, b) => b.v - a.v);
-  const list = main.concat(oth).map(x => ({...x, r:sn.total ? x.v / sn.total : 0}));
+  const list = main.concat(oth).map(x => ({...x, r:sn.total ? x.v / sn.total : 0, t:tgtOf(x.k)}));
   return S.sort === 'value' ? list.sort((a, b) => b.v - a.v) : list;
 }
 /* まん中に出すコイン。自分でタップして選ぶまでは、いちばん割合の大きいコイン */
@@ -1667,9 +1823,10 @@ function renderRing(sn) {
   const byShare = list.filter(x => x.v > 0).sort((a, b) => b.v - a.v);
   if (!ringPick || !byShare.some(x => x.k === ringSel)) ringSel = byShare.length ? byShare[0].k : '';
   const sel = list.find(x => x.k === ringSel);
-  const T = KEYS.map(k => ({k, col:COL[k], f:S.target[k] / 100}));
+  const T = tgtKeys().map(k => ({k, col:colOf(k), f:tgtOf(k) / 100}));
+  $('ringLeg').hidden = !T.length;
   $('ring').innerHTML =
-    `<circle cx="150" cy="150" r="138" fill="none" stroke="var(--soft)" stroke-width="3"/>` + segs(150, 138, 3, T, 't') +
+    (T.length ? `<circle cx="150" cy="150" r="138" fill="none" stroke="var(--soft)" stroke-width="3"/>` + segs(150, 138, 3, T, 't') : '') +
     `<circle cx="150" cy="150" r="112" fill="none" stroke="var(--soft)" stroke-width="22"/>` +
     (has ? segs(150, 112, 22, byShare.map(x => ({k:x.k, col:x.col, f:x.r})), 'c', true) : '') +
     `<circle cx="150" cy="150" r="92" fill="transparent" data-ringnext="1" class="rc"/>` +
@@ -1722,24 +1879,25 @@ function detail(k, sn) {
 function renderHome(sn) {
   renderRing(sn);
   const list = coinList(sn), has = sn.total > 0;
-  const ot = S.otherTarget, tsum = Object.keys(ot).reduce((a, k) => a + num(ot[k]), 0);
   $('rows').innerHTML = list.map(x => {
-    const op = openRow.has(x.k);
-    let sub2 = '';
-    if (x.main) { const g = (x.r - S.target[x.k] / 100) * 100; sub2 = `目標 ${S.target[x.k]}%　${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}pt`; }
-    else if (tsum > 0 && num(ot[x.sym]) > 0) sub2 = `その他の中で目標 ${(num(ot[x.sym]) / tsum * 100).toFixed(0)}%・今 ${sn.v.other ? (x.v / sn.v.other * 100).toFixed(0) : 0}%`;
+    const op = openRow.has(x.k), g = (x.r - x.t / 100) * 100;
+    const sub2 = x.t > 0 && has ? `目標 ${x.t}%　${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}pt` : '';
     return `<div class="row" data-row="${esc(x.k)}" data-sym="${esc(x.sym)}" role="button" tabindex="0" aria-expanded="${op}" aria-label="${esc(x.sym)}の内訳を${op ? '閉じる' : '開く'}"><span class="dot" style="background:${x.col}"></span>
       <div><div class="nm">${esc(x.sym)}<span class="chev" aria-hidden="true">▼</span></div><div class="q num">${esc(qty(x.q, x.d))} ${esc(x.sym)} · ${mny(x.v)}</div></div>
       <div class="r"><div class="pct">${has ? pct(x.r) : '—'}</div>${sub2 ? `<div class="gap num">${esc(sub2)}</div>` : ''}</div>
-      <div class="bar"><i style="width:${Math.min(100, x.r * 100)}%;background:${x.col}"></i>${x.main ? `<b style="left:calc(${Math.min(100, S.target[x.k])}% - 1px)"></b>` : ''}</div>
+      <div class="bar"><i style="width:${Math.min(100, x.r * 100)}%;background:${x.col}"></i>${x.t > 0 ? `<b style="left:calc(${Math.min(100, x.t)}% - 1px)"></b>` : ''}</div>
       <div class="dwrap${op ? ' open' : ''}"${op ? '' : ' inert'}><div class="din">${detail(x.k, sn)}</div></div></div>`;
   }).join('');
-  /* 目標（4つの分類）との差は、脇役として下に小さくまとめる */
-  $('tgap').innerHTML = has ? `<div class="tgh">目標との差</div><div class="tgg">` + KEYS.map(k => {
-    const g = (sn.r[k] - S.target[k] / 100) * 100;
-    return `<div class="tgc"><span class="dot" style="background:${COL[k]}"></span><span>${k === 'other' ? 'その他' : LBL[k]}</span>` +
-      `<span class="num">${pct(sn.r[k])} / ${S.target[k]}%</span><span class="num" style="color:${Math.abs(g) < 1 ? 'var(--mute)' : g < 0 ? 'var(--warn)' : 'var(--ink)'}">${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}pt</span></div>`;
-  }).join('') + `</div>` : '';
+  /* 目標との差は、脇役として下に小さくまとめる。目標は決めなくてもよい */
+  const K = tgtKeys(), ts = tgtSum();
+  $('tgap').innerHTML = !K.length
+    ? `<p class="note" style="margin-top:0">目標は決めなくても使えます。決めると、ここに目標との差が、Plan に積立の振り分けが出ます。</p><div class="step"><button class="btn sm" data-go="set" data-open="g-plan">目標を決める</button></div>`
+    : !has ? '' : `<div class="tgh">目標との差</div><div class="tgg">` + K.map(k => {
+        const c = list.find(x => x.k === k) || {r:0}, g = (c.r - tgtOf(k) / 100) * 100;
+        return `<div class="tgc"><span class="dot" style="background:${colOf(k)}"></span><span>${esc(symOf(k))}</span>` +
+          `<span class="num">${pct(c.r)} / ${tgtOf(k)}%</span><span class="num" style="color:${Math.abs(g) < 1 ? 'var(--mute)' : g < 0 ? 'var(--warn)' : 'var(--ink)'}">${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}pt</span></div>`;
+      }).join('') + `</div>` + (ts < 100 ? `<p class="note">目標の合計は ${ts}% です。残りの ${100 - ts}% はどのコインにも決めていない分で、積立では買い足しません。</p>`
+        : ts > 100 ? `<p class="warn">目標の合計が ${ts}% で、100% を超えています。設定の Target Mix で見直してください。</p>` : '');
   renderUpx(sn);
 }
 /* 1枚あたりの値段の一覧。BTC・ETH・LINK と、枚数が入っているその他のコイン。
@@ -1764,28 +1922,38 @@ function renderUpx(sn) {
 }
 function renderPlan(sn) {
   const inp = $('monthly'); if (document.activeElement !== inp) inp.value = Number(S.monthly).toLocaleString('ja-JP');
+  renderBuyForm();
+  if (!tgtKeys().length) {
+    $('buy').innerHTML = '<p class="empty">目標を決めていないので、振り分けは出していません。目標は好きなコインに決められます（決めなくても記録と損益は使えます）。</p><div class="step"><button class="btn sm" data-go="set" data-open="g-plan">目標を決める</button></div>';
+    $('after').innerHTML = ''; $('eta').textContent = ''; return;
+  }
   const p = plan(sn, S.monthly);
   if (!sn.total) { $('buy').innerHTML = '<p class="empty">価格と残高を取得すると、振り分けが出ます。</p>'; $('after').innerHTML = ''; $('eta').textContent = ''; return; }
   /* 取引所ではドル建てで買うので、ドルの目安も添える（振り分けそのものは円の1,000円単位のまま） */
   const fx = rate();
-  $('buy').innerHTML = MAIN.map(c => `<div class="buyrow"><span class="dot" style="background:${c.color}"></span>
-    <div class="nm">${c.sym}</div><div class="yen">${yen(p.out[c.k])}</div>
-    <div class="q num">${fx > 0 && p.out[c.k] > 0 ? '約 ' + usd(p.out[c.k] * fx) + ' ・ ' : ''}約 ${qty(sn.px[c.k] ? p.out[c.k] / sn.px[c.k] : 0, c.k === 'link' ? 2 : 6)} ${c.sym}</div></div>`).join('');
-  $('after').innerHTML = '買ったあとの比率' +
-    `<div class="stack">${KEYS.map(k => `<span style="width:${p.r2[k] * 100}%;background:${COL[k]}"></span>`).join('')}</div>` +
-    KEYS.map(k => `<span class="num">${LBL[k]} ${pct(p.r2[k])}</span>`).join('　');
+  const K = p.K.slice().sort((a, b) => p.out[b] - p.out[a] || tgtOf(b) - tgtOf(a));
+  $('buy').innerHTML = K.map(k => { const c = coinInfo(k, sn) || {sym:symOf(k), px:0, col:colOf(k)}, y = p.out[k];
+    return `<div class="buyrow"><span class="dot" style="background:${c.col}"></span>
+    <div class="nm">${esc(c.sym)}<span class="tg num">目標 ${tgtOf(k)}%</span></div><div class="yen" style="${y > 0 ? '' : 'color:var(--faint)'}">${yen(y)}</div>
+    <div class="q num">${y > 0 ? (fx > 0 ? '約 ' + usd(y * fx) + ' ・ ' : '') + '約 ' + qty(c.px ? y / c.px : 0, decOf(k)) + ' ' + esc(c.sym) : '今月は足りています'}${y > 0 ? ` <button class="lnk" data-bnew="${esc(k)}">買ったら記録 ›</button>` : ''}</div></div>`; }).join('');
+  const cl = coinList(sn).filter(x => (p.r2[x.k] || 0) > 0);
+  $('after').innerHTML = '買ったあとの割合' +
+    `<div class="stack">${cl.map(x => `<span style="width:${p.r2[x.k] * 100}%;background:${x.col}"></span>`).join('')}</div>` +
+    K.map(k => `<span class="num">${esc(symOf(k))} ${pct(p.r2[k] || 0)}<i style="font-style:normal;color:var(--faint)">／${tgtOf(k)}%</i></span>`).join('　');
   const m = etaMonths(sn);
   $('eta').textContent = m == null
     ? '目標に届くまでの見込みは、積立額を1,000円以上にすると出ます。'
-    : (m >= 600 ? 'この積立額だと、目標比率に届くまでに50年以上かかります。' :
-       'このペースなら、あと約' + (m >= 24 ? Math.round(m / 12) + '年' : m + 'ヶ月') + 'でBTC・ETH・LINKが目標比率に収まります（価格が今のままの場合）。');
+    : (m >= 600 ? 'この積立額だと、目標の割合に届くまでに50年以上かかります。' :
+       'このペースなら、あと約' + (m >= 24 ? Math.round(m / 12) + '年' : m + 'ヶ月') + 'で目標を決めたコインが目標の割合に収まります（価格が今のままの場合）。');
 }
 function renderPL(sn) {
   let tIn = 0, tNow = 0;
   const gaps = {more:[], less:[], none:[]};
-  const rows = MAIN.map(c => {
-    const cv = costView(c.k, sn);
-    tIn += cv.yen; tNow += cv.now;
+  /* BTC・ETH・LINK と、買った記録のあるその他のコイン */
+  const keys = MAIN.map(c => c.k).concat([...new Set(S.buys.map(b => b.k).filter(k => k.indexOf('o:') === 0 && allKeys().includes(k)))]);
+  const rows = keys.map(k => {
+    const cv = costView(k, sn), c = {k, sym:symOf(k), px:(coinInfo(k, sn) || {}).px || 0};
+    tIn += cv.yen; tNow += cv.yen > 0 || MAIN.some(m => m.k === k) ? cv.now : 0;
     if (cv.gap) gaps[cv.gap].push(c.sym);
     return {c, ci:cv, now:cv.now, avg:cv.avg, pl:cv.pl};
   });
@@ -1795,23 +1963,30 @@ function renderPL(sn) {
   $('pl').innerHTML = (tIn > 0
     ? `<div class="plrow"><div><div class="nm">合計</div></div><div class="big" style="color:${col(tot.pl)}">${esc(sign(tot.pl))}</div>
         <div class="sub num">元本 ${mny(tIn)} → 評価額 ${mny(tNow)}　${tot.pl >= 0 ? '+' : '−'}${(Math.abs(tot.r) * 100).toFixed(1)}%</div></div>`
-    : '<p class="empty">まだ元本の記録がありません。上の「この内容で買った」を押すか、設定の Cost Basis に今までの元本を入れてください。</p>') +
+    : '<p class="empty">まだ元本の記録がありません。上の Add Buy に買った内容を入れるか、設定の Cost Basis に今までの元本を入れてください。</p>') +
     rows.filter(r => r.ci.yen > 0).map(r =>
       `<div class="plrow"><div><div class="nm">${esc(r.c.sym)}</div></div>
         <div class="big" style="color:${col(r.pl)}">${esc(sign(r.pl))}</div>
-        <div class="sub num">元本 ${mny(r.ci.yen)}　保有 ${qty(r.ci.q, r.c.k === 'link' ? 2 : 6)} ${esc(r.c.sym)}　平均 ${r.avg > 0 ? mny(r.avg) : '—'}／${esc(r.c.sym)}　今 ${mny(sn.px[r.c.k])}</div></div>`).join('') +
-    (tIn > 0 && gaps.more.length ? `<p class="warn">${esc(gaps.more.join('・'))} は、ウォレットの枚数が「買った」の記録より1割以上多いです。記録を付ける前から持っていた分があれば、設定の Cost Basis にその元本を入れると損益が正確になります。</p>` : '') +
+        <div class="sub num">元本 ${mny(r.ci.yen)}　保有 ${qty(r.ci.q, decOf(r.c.k))} ${esc(r.c.sym)}　平均 ${r.avg > 0 ? mny(r.avg) : '—'}／${esc(r.c.sym)}　今 ${mny(r.c.px)}</div></div>`).join('') +
+    (tIn > 0 && gaps.more.length ? `<p class="warn">${esc(gaps.more.join('・'))} は、ウォレットの枚数が「買った」の記録より1割以上多いです。記録を付ける前から持っていた分があれば、${gaps.more.some(x => ['BTC', 'ETH', 'LINK'].includes(x)) ? '設定の Cost Basis（BTC・ETH・LINK）か、' : ''}Add Buy にその分を入れると損益が正確になります。</p>` : '') +
     (tIn > 0 && gaps.less.length ? `<p class="note">${esc(gaps.less.join('・'))} は、ウォレットの枚数が「買った」の記録より1割以上少ないです。まだ取引所に置いている分は数えていないので、ウォレットに移すと揃います。</p>` : '') +
-    (tIn > 0 && gaps.none.length ? `<p class="warn">${esc(gaps.none.join('・'))} は元本の記録がないので、合計の損益に評価額がそのまま入っています。設定の Cost Basis に入れてください。</p>` : '') +
+    (tIn > 0 && gaps.none.length ? `<p class="note">${esc(gaps.none.join('・'))} は元本の記録がないので、合計の損益に評価額がそのまま入っています。設定の Cost Basis に入れてください。</p>` : '') +
     dup.map(x => `<p class="warn">${esc(x.c.sym)} の手入力に ${esc(qty(x.m, x.c.k === 'link' ? 2 : 6))} ${esc(x.c.sym)} 入っています。以前の「手入力の枚数にも足す」で足した分なら、ウォレットに移したあと二重に数えています。設定の Manual Entry で 0 にしてください（取引所にまだ置いている分なら、そのままで大丈夫です）。</p>`).join('');
   $('buylist').innerHTML = S.buys.length
-    ? S.buys.slice().reverse().slice(0, 40).map((b, i) => {
-        const idx = S.buys.length - 1 - i;
-        return `<div class="blrow"><span class="num">${esc(b.d.replace(/-/g, '/'))}</span>
-          <span class="num">${esc(LBL[b.k])} ${mny(b.yen)}<i style="font-style:normal;color:var(--mute);font-size:12px"> ・ ${esc(qty(b.q, b.k === 'link' ? 2 : 6))}</i></span>
+    ? S.buys.map((b, idx) => ({b, idx})).reverse().slice(0, 60).map(({b, idx}) => {
+        const sym = symOf(b.k);
+        const det = b.px > 0
+          ? [qty(b.gq || b.q, 8) + ' ' + sym + ' × ' + (b.cur === 'usd' ? '$' + (+b.px).toLocaleString('en-US', {maximumFractionDigits:4}) : upx(b.px)),
+             b.fee > 0 ? '取引手数料 ' + (b.feeIn === 'coin' ? qty(b.fee, 8) + ' ' + sym : S.hide ? '•••' : b.cur === 'usd' ? '$' + (+b.fee).toLocaleString('en-US', {maximumFractionDigits:2}) : yen(b.fee)) : '',
+             b.send > 0 ? '送金手数料 ' + qty(b.send, 8) + ' ' + sym : '',
+             '届く ' + qty(b.q, 8) + ' ' + sym].filter(Boolean).join(' ・ ')
+          : '約 ' + qty(b.q, decOf(b.k)) + ' ' + sym + '（価格の記録なし）';
+        return `<div class="blrow2${bf.edit === idx ? ' ed' : ''}" data-bedit="${idx}" role="button" tabindex="0" aria-label="${esc(b.d)} ${esc(sym)} の記録を直す">
+          <div class="t"><span class="num">${esc(b.d.replace(/-/g, '/'))}</span><span>${esc(sym)}</span><span class="num">${mny(b.yen)}</span></div>
+          <div class="s num">${b.w ? '<b style="font-weight:500;color:var(--ink)">届くのを待っています</b> ・ ' : ''}${esc(det)}</div>
           <button class="del" data-delbuy="${idx}">取り消す</button></div>`;
-      }).join('') + (S.buys.length > 40 ? `<p class="note">直近40件を表示しています（全${S.buys.length}件）。</p>` : '')
-    : '<p class="empty">まだありません。積立を実行したら「この内容で買った」を押すと、元本と損益が出るようになります。</p>';
+      }).join('') + (S.buys.length > 60 ? `<p class="note">直近60件を表示しています（全${S.buys.length}件）。</p>` : '')
+    : '<p class="empty">まだありません。取引所で買ったら、上の Add Buy に入れると元本と損益が出るようになります。</p>';
 }
 function lineChart(svg, series, opt) {
   /* 同じデータ・同じ大きさなら描き直さない。タブを開くたびに大きさの監視が呼ばれるため */
@@ -1908,13 +2083,15 @@ function vsTarget() {
   const H = S.history.filter(h => h.total > 0 && h.q && h.q.btc != null).sort((a, b) => dcmp(a.d, b.d));
   if (H.length < 5) return null;
   const pxOf = h => ({btc:h.q.btc ? h.total * h.r.btc / h.q.btc : 0, eth:h.q.eth ? h.total * h.r.eth / h.q.eth : 0, link:h.q.link ? h.total * h.r.link / h.q.link : 0});
-  const T = S.target, ts = T.btc + T.eth + T.link + T.other;
-  if (!ts) return null;
+  const T = catT();
+  if (!T || !(T.btc + T.eth + T.link)) return null;
+  /* 目標を決めていない分と、その他のコインの分は横ばいとみなす */
+  const den = Math.max(100, T.btc + T.eth + T.link + T.other);
   let val = H[0].total;
   for (let i = 1; i < H.length; i++) {
     const p0 = pxOf(H[i - 1]), p1 = pxOf(H[i]);
-    let g = T.other / ts;
-    ['btc', 'eth', 'link'].forEach(k => { g += T[k] / ts * (p0[k] > 0 && p1[k] > 0 ? p1[k] / p0[k] : 1); });
+    let g = (den - T.btc - T.eth - T.link) / den;
+    ['btc', 'eth', 'link'].forEach(k => { g += T[k] / den * (p0[k] > 0 && p1[k] > 0 ? p1[k] / p0[k] : 1); });
     val *= g;
   }
   const dep = S.buys.filter(b => b.d > H[0].d).reduce((s, b) => s + b.yen, 0);
@@ -1992,8 +2169,9 @@ function renderHist() {
   const xs = H.map(h => dayLabel(h.d));
   $('hleg').innerHTML = S.hmode === 'val' ? '' : KEYS.map(k => `<b style="font-weight:500;color:${COL[k]}">● <i style="font-style:normal;color:var(--mute)">${LBL[k]}</i></b>`).join('');
   if (S.hmode === 'pct') {
-    lineChart(svg, KEYS.map(k => ({y:H.map(h => h.r[k] * 100), c:COL[k]})), {x:xs, fy:v => v.toFixed(0) + '%', min:0, extra:KEYS.map(k => S.target[k]),
-      guides:KEYS.map(k => ({v:S.target[k], c:COL[k]}))});
+    const ct = catT();
+    lineChart(svg, KEYS.map(k => ({y:H.map(h => h.r[k] * 100), c:COL[k]})), {x:xs, fy:v => v.toFixed(0) + '%', min:0, extra:ct ? KEYS.map(k => ct[k]) : [],
+      guides:ct ? KEYS.filter(k => ct[k] > 0).map(k => ({v:ct[k], c:COL[k]})) : []});
   } else if (S.hmode === 'stack') {
     stackChart(svg, H);
   } else {
@@ -2272,11 +2450,11 @@ function renderRewards() {
 function renderVs() {
   const v = vsTarget();
   $('vstarget').innerHTML = !v
-    ? '<p class="empty">記録が5日分たまると出ます。</p>'
+    ? `<p class="empty">${tgtKeys().some(k => k.indexOf('o:') < 0) ? '記録が5日分たまると出ます。' : 'BTC・ETH・LINK のどれかに目標を決めると出ます。'}</p>`
     : `<div class="plrow"><div><div class="nm">目標どおりなら</div></div>
         <div class="big" style="color:${v.diff >= 0 ? 'var(--ok)' : 'var(--warn)'}">${esc(sign(v.diff))}</div>
         <div class="sub num">試算 ${mny(v.ideal)}　実際 ${mny(v.actual)}${v.dep ? '（期間中の積立 ' + mny(v.dep) + ' を引いた値）' : ''}</div>
-        <div class="sub">${esc(v.from.replace(/-/g, '/'))} 〜 ${esc(v.to.replace(/-/g, '/'))}。BTC・ETH・LINKは記録から価格を逆算し、その他は横ばいとして毎日リバランスした場合の試算です。${v.diff >= 0 ? '実際のほうが上回っています。' : '目標どおりのほうが上回っていました。'}</div></div>`;
+        <div class="sub">${esc(v.from.replace(/-/g, '/'))} 〜 ${esc(v.to.replace(/-/g, '/'))}。BTC・ETH・LINKは記録から価格を逆算し、その他と目標を決めていない分は横ばいとして毎日リバランスした場合の試算です。${v.diff >= 0 ? '実際のほうが上回っています。' : '目標どおりのほうが上回っていました。'}</div></div>`;
 }
 function renderYearly() {
   const Y = yearly();
@@ -2323,9 +2501,20 @@ function renderSet() {
   MAIN.forEach(c => { const n = c.k[0].toUpperCase() + c.k.slice(1);
     set('oc' + n + 'Y', S.openCost[c.k].yen || ''); set('oc' + n + 'Q', S.openCost[c.k].q || ''); });
   $('bkAt').textContent = S.bkAt ? '最後のバックアップ：' + fmtTime(S.bkAt) + '（' + ago(S.bkAt) + '）' : 'まだ一度もバックアップしていません。';
-  set('tBtc', S.target.btc); set('tEth', S.target.eth); set('tLink', S.target.link); set('tOther', S.target.other);
-  const sum = S.target.btc + S.target.eth + S.target.link + S.target.other;
-  $('tSum').innerHTML = sum === 100 ? '<span style="color:var(--ok)">合計 100%</span>' : `<span style="color:var(--warn)">合計 ${sum}%（100%にしてください）</span>`;
+  /* 目標：コインごとに % を入れる。空なら目標なし */
+  const snT = window._sn;
+  if (!$('tgts').contains(document.activeElement)) $('tgts').innerHTML = allKeys().map(k => {
+    const c = snT && coinInfo(k, snT), r = c && snT.total ? c.v / snT.total : 0;
+    return `<div class="orow"><span><i class="dot" style="display:inline-block;margin-right:8px;background:${colOf(k)}"></i>${esc(symOf(k))}</span>` +
+      `<div class="tin"><input data-tg="${esc(k)}" inputmode="decimal" class="num" value="${tgtOf(k) || ''}" placeholder="目標なし" aria-label="${esc(symOf(k))}の目標（%）"><span>%</span></div>` +
+      `<span class="num" style="font-size:12px;color:var(--mute);min-width:5.2em;text-align:right">今 ${snT && snT.total ? pct(r) : '—'}</span></div>`;
+  }).join('');
+  const ts = tgtSum();
+  $('tSum').innerHTML = !ts ? '<span style="color:var(--mute)">目標なし（記録・損益・割合の表示はそのまま使えます）</span>'
+    : ts === 100 ? '<span style="color:var(--ok)">合計 100%</span>'
+    : ts < 100 ? `<span style="color:var(--mute)">合計 ${ts}%（残り ${100 - ts}% は目標を決めていない分。そのままで構いません）</span>`
+    : `<span style="color:var(--warn)">合計 ${ts}%（100% を超えています）</span>`;
+  $('tClear').hidden = !ts;
   $('wcard').classList.toggle('amask', S.maskAddr);
   $('maskBtn').textContent = S.maskAddr ? 'アドレスを見る' : 'アドレスを伏せる';
   Object.keys(ADDR_RX).forEach(k => {
@@ -2357,8 +2546,7 @@ function renderSet() {
     ? '<p class="note">画面から消したコイン（タップで戻します）</p><div class="step">' +
       S.gone.map(id => `<button class="btn sm" data-orest="${esc(id)}">${esc((OTHER_DEF.find(d => d.id === id) || {sym:id}).sym)} を戻す</button>`).join('') + '</div>'
     : '';
-  if (!$('otargets').contains(document.activeElement)) $('otargets').innerHTML = S.others.map(o =>
-    `<div class="orow"><span>${esc(o.sym)}</span><input data-ot="${esc(o.sym)}" inputmode="decimal" value="${num(S.otherTarget[o.sym]) ? esc(S.otherTarget[o.sym]) : ''}" placeholder="比" aria-label="${esc(o.sym)}の目標の比"><span></span></div>`).join('');
+
 }
 /* ---------- 画面ロック ---------- */
 const hex = b => Array.from(new Uint8Array(b)).map(x => x.toString(16).padStart(2, '0')).join('');
@@ -2619,16 +2807,20 @@ document.addEventListener('click', e => {
   if (wk) {
     const i = +(wk.dataset.wnok != null ? wk.dataset.wnok : wk.dataset.wnno), x = S.wnew[i];
     if (!x) return;
-    if (wk.dataset.wnok != null) {
-      const inp = $('wnY' + i), y = Math.round(num(inp && inp.value));
-      S.buys.push({d:dayKey(new Date(x.at)), k:x.k, yen:y > 0 ? y : Math.round(x.yen), q:x.q});
-      S.buys.sort((a, b) => dcmp(a.d, b.d));
-      buzz(1);
-    }
+    /* 記録する：Add Buy を埋めて開く（取引所の約定の内容を入れてもらう）。記録したときにお知らせを消す */
+    if (wk.dataset.wnok != null) { bOpen({k:x.k, d:dayKey(new Date(x.at)), q:x.q, wn:{k:x.k, at:x.at}}); return; }
     S.wnew.splice(i, 1);
     save(); render();
     return;
   }
+  const bc = e.target.closest('[data-bcur]');
+  if (bc) { bf.cur = bc.dataset.bcur; renderBuyForm(); return; }
+  const bfe = e.target.closest('[data-bfee]');
+  if (bfe) { bf.fee = bfe.dataset.bfee; renderBuyForm(); return; }
+  const bn = e.target.closest('[data-bnew]');
+  if (bn) { bOpen({k:bn.dataset.bnew}); return; }
+  const be = e.target.closest('[data-bedit]');
+  if (be && !e.target.closest('[data-delbuy]')) { const i = +be.dataset.bedit; if (S.buys[i]) bOpen({edit:i}); return; }
   const g = e.target.closest('[data-go]');
   if (g) {
     show(g.dataset.go);
@@ -2648,7 +2840,7 @@ document.addEventListener('click', e => {
   }
   const db = e.target.closest('[data-delbuy]');
   if (db) {
-    if (db.dataset.armed && Date.now() - db.dataset.armed > 400) { S.buys.splice(+db.dataset.delbuy, 1); save(); render(); }
+    if (db.dataset.armed && Date.now() - db.dataset.armed > 400) { S.buys.splice(+db.dataset.delbuy, 1); if (bf.edit >= 0) bReset(); save(); render(); }
     else if (!db.dataset.armed) { db.dataset.armed = Date.now(); db.textContent = 'もう一度で取消'; setTimeout(() => { if (db.isConnected) { delete db.dataset.armed; db.textContent = '取り消す'; } }, 3000); }
   }
   if (e.target.closest('.det input')) return;
@@ -2699,7 +2891,7 @@ document.addEventListener('click', e => {
   const a = e.target.closest('[data-amt]'); if (a) { S.monthly = Math.max(0, num(S.monthly) + num(a.dataset.amt)); save(); renderPlan(window._sn); }
 });
 document.addEventListener('keydown', e => {
-  const rw = e.target.closest && e.target.closest('[data-row],[data-px],[data-sk]');
+  const rw = e.target.closest && e.target.closest('[data-row],[data-px],[data-sk],[data-bedit]');
   if (rw && rw === e.target && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rw.click(); }
   /* チャート画面では矢印でもコインを変えられる（PCと支援技術のため） */
   if (S.view === 'px' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) {
@@ -2819,8 +3011,8 @@ document.addEventListener('change', e => {
   if (xa) { const o = S.others.find(x => x.id === xa.dataset.xa); if (o) { o.addr = e.target.value.trim(); save(); renderSet(); refresh(); } return; }
   const an = e.target.closest('[data-an]');
   if (an) { const v = e.target.value.trim(); if (v) S.addrName[an.dataset.an] = v.slice(0, 24); else delete S.addrName[an.dataset.an]; save(); return; }
-  const ot = e.target.closest('[data-ot]');
-  if (ot) { const v = Math.max(0, num(e.target.value)); if (v > 0) S.otherTarget[ot.dataset.ot] = v; else delete S.otherTarget[ot.dataset.ot]; save(); render(); return; }
+  const tg = e.target.closest('[data-tg]');
+  if (tg) { const v = Math.max(0, Math.min(100, Math.round(num(e.target.value) * 10) / 10)); if (v > 0) S.tgt[tg.dataset.tg] = v; else delete S.tgt[tg.dataset.tg]; save(); render(); renderSet(); return; }
   const mk = e.target.closest('[data-mk]');
   if (mk) {
     const t = mk.dataset.mk, v = Math.max(0, num(e.target.value));
@@ -2900,7 +3092,7 @@ bind('mBtc', v => S.manual.btc = Math.max(0, num(v)));
 bind('mEth', v => S.manual.eth = Math.max(0, num(v)));
 bind('mLink', v => S.manual.link = Math.max(0, num(v)));
 /* 目標比率は 0〜100 の整数だけ */
-[['tBtc', 'btc'], ['tEth', 'eth'], ['tLink', 'link'], ['tOther', 'other']].forEach(([id, k]) => bind(id, v => S.target[k] = Math.max(0, Math.min(100, Math.round(num(v))))));
+$('tClear').addEventListener('click', () => { if (!confirm('目標をすべて外します。Plan の振り分けが出なくなります（記録や損益はそのままです）。よろしいですか？')) return; S.tgt = {}; save(); render(); renderSet(); });
 MAIN.forEach(c => { const n = c.k[0].toUpperCase() + c.k.slice(1);
   bind('oc' + n + 'Y', v => S.openCost[c.k].yen = Math.max(0, num(v)));
   bind('oc' + n + 'Q', v => S.openCost[c.k].q = Math.max(0, num(v))); });
@@ -2923,15 +3115,10 @@ $('hSave').addEventListener('click', () => {
   save(); render();
   er.style.color = 'var(--mute)'; er.textContent = d.replace(/-/g, '/') + ' の記録を保存しました。';
 });
-/* 続けて押しても二重に記録しない（「手入力にも足す」に印があると枚数まで二重になるため）。3秒は受け付けない */
-let buyAt = 0;
-$('doBuy').addEventListener('click', () => {
-  if (!window._sn || !window._sn.total) { $('eta').textContent = '価格と残高が取れてから記録できます。'; return; }
-  if (Date.now() - buyAt < 3000) return;
-  if (!recordBuy(window._sn)) { $('eta').textContent = '振り分けが0円なので記録しませんでした。積立額を入れてください。'; return; }
-  buyAt = Date.now();
-  $('eta').textContent = '記録しました。間違えたときは、下の Buy Log の「取り消す」で消せます。';
-});
+$('bSave').addEventListener('click', bSave);
+$('bCancel').addEventListener('click', () => { bReset(); renderPlan(window._sn || snapshot()); });
+['bQty', 'bPx', 'bFee', 'bSend', 'bFx', 'bCoin'].forEach(id => $(id).addEventListener('input', () => { $('bErr').textContent = ''; bPreview(); }));
+$('bCoin').addEventListener('change', bPreview);
 $('others').addEventListener('change', e => { const i = e.target.dataset.oi; if (i != null && S.others[i]) { S.others[i].q = Math.max(0, num(e.target.value)); save(); render(); } });
 /* 年率の上書き。数字でないもの（「abc」）は入れていないのと同じにし、0〜100% に収める（マイナスだと「+-0.02」のように崩れていた） */
 $('stakes').addEventListener('change', e => { const k = e.target.dataset.ov; if (k) { const v = e.target.value.trim(); S.aprOverride[k] = !/[0-9０-９]/.test(v) ? null : Math.max(0, Math.min(100, num(v))); save(); render(); } });
@@ -2960,6 +3147,8 @@ const markBackup = () => { S.bkAt = Date.now(); save(); renderTop(window._sn || 
 function applyBackup(text) {
   const j = JSON.parse(text);
   if (j.app !== 'triad' || !j.data) throw new Error('形式が違います');
+  /* 古いバックアップなら目標を移し直す（今の印が残っていると、目標が空のまま上書きされる） */
+  delete S.tgtV;
   Object.assign(S, structuredClone(DEF), j.data);
   /* 顔や指紋の登録は端末ごと。別の端末のバックアップなら、ここでは「まだ確かめていない」扱いに戻す
      （戻さないと、ロック画面で無いパスキーを探しに行く） */
@@ -3007,7 +3196,7 @@ $('csvBtn').addEventListener('click', async () => {
   const L = [['# 日次の記録'], ['date', 'total_jpy', 'btc_pct', 'eth_pct', 'link_pct', 'other_pct', 'btc_qty', 'eth_qty', 'link_qty', 'stlink_qty']];
   S.history.forEach(h => L.push([h.d, h.total, (h.r.btc * 100).toFixed(2), (h.r.eth * 100).toFixed(2), (h.r.link * 100).toFixed(2), (h.r.other * 100).toFixed(2), h.q.btc, h.q.eth, h.q.link, h.sl]));
   L.push([], ['# 買った記録'], ['date', 'coin', 'yen', 'qty']);
-  S.buys.forEach(b => L.push([b.d, LBL[b.k], b.yen, b.q]));
+  S.buys.forEach(b => L.push([b.d, symOf(b.k), b.yen, b.q]));
   L.push([], ['# 年ごと'], ['year', 'start_jpy', 'end_jpy', 'invested_jpy', 'change_jpy', 'gain_jpy']);
   yearly().slice().reverse().forEach(y => L.push([y.y, y.start, y.end, y.inv, y.diff, y.gain]));
   /* Excelが文字化けしないようにBOMを付ける */
