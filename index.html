@@ -1259,6 +1259,9 @@ function migrate() {
   Object.keys(byId).forEach(id => {
     const o = byId[id];
     if (builtin.indexOf(id) >= 0 || !o.custom) return;
+    /* 「手入力だけ」で id を near などにして足したコインも、そのチェーンのコインとして扱う。
+       チェーンが無いままだとアドレスの欄が出ず、ステーク中の分が数えられない */
+    if (!CHAINS[o.chain] && !o.contract) { const k = Object.keys(CHAINS).find(c => CHAINS[c].id === id); if (k) o.chain = k; }
     const x = CHAINS[o.chain];
     S.others.push({id, sym:String(o.sym || id).slice(0, 10), q:num(o.q), custom:true,
       chain:x ? o.chain : o.contract ? 'erc20' : null, contract:!x && o.contract || undefined, dec:o.dec || 18,
@@ -1773,7 +1776,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-14d';
+const BUILD = '2026-12-14e';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -2194,6 +2197,9 @@ function oLines(o) {
   if (o.stkQ > 0) lines.push({n:o.sym + '（ステーキング中）', q:o.stkQ, u:o.sym, v:o.vStk, d});
   /* 枚数が入っているコインだけ、その場で直せる欄を出す */
   if (o.q > 0) lines.push({n:o.sym + '（手入力の分）', q:o.manQ, u:o.sym, v:o.vMan, d, mk:'o' + S.others.findIndex(x => x.id === o.id)});
+  /* チェーンのコインなのにアドレスが無い（形が違う）と、自動で取れない。ステークできるチェーンなら、ステーク中の分も数えていない */
+  if (o.custom && CHAINS[o.chain] && !o.hasAuto) lines.push({sep:(String(o.addr || '').trim() ? o.sym + ' のアドレスの形が違うようで、' : o.sym + ' のアドレスが入っていないので、')
+    + (CHAINS[o.chain].stake ? '枚数もステーク中の分も自動では取れていません。' : '枚数を自動では取れていません。') + 'Settings → Holdings → Wallets のいちばん下に入れてください'});
   /* 枚数はあるのに値段が無い＝ id が CoinGecko と違う。黙って ¥0 にせず、確かめどころを出す */
   if (o.q > 0 && !(o.p > 0) && C.t.prices && C.t.pxSrc === 'cg') lines.push({sep:o.sym + ' の値段が取れていません。設定の id（' + o.id + '）が CoinGecko と同じか確かめてください'});
   return lines;
@@ -2447,6 +2453,8 @@ function renderStake(sn) {
         <div class="ovr"><label for="ov-${it.k}">年率を自分で入れる</label><input id="ov-${it.k}" data-ov="${it.k}" inputmode="decimal" placeholder="自動" value="${ov != null ? esc(ov) : ''}">%</div>
       </div></div></div>`;
   }).join('');
+  const noAd = S.others.filter(o => o.custom && CHAINS[o.chain] && CHAINS[o.chain].stake && !isAuto(o));
+  if (noAd.length) $('stakes').insertAdjacentHTML('beforeend', `<div class="tgn"><span>${esc(noAd.map(o => o.sym).join('・'))} はアドレスが入っていないので、ステーク中の分を出せません</span><button class="lnk" data-go="set" data-open="g-hold">アドレスを入れる ›</button></div>`);
   $('skYear').innerHTML = yr > 0 ? `<span>1年で増える見込み</span><b>+${mny(yr)}</b>` : '';
   /* グラフは開いている行だけ描く。閉じている行まで描くと重い */
   items.forEach(it => { if (openStk.has(it.k)) drawStk(it.k); });
@@ -2796,6 +2804,7 @@ function diagText() {
   const t = k => C.t[k] ? new Date(C.t[k]).toISOString() : '-';
   return ['Triad ' + BUILD, new Date().toISOString(), navigator.userAgent, 'standalone=' + standalone() + ' online=' + navigator.onLine,
     'cgHold=' + (Date.now() < cgHold), 'jobs ' + Object.keys(JOBS).map(k => k + ':' + (status[k] || '-')).join(' '),
+    'coins ' + S.others.filter(o => o.custom).map(o => o.id + ':' + (o.chain || '-') + (isAuto(o) ? ' addr=ok' : o.addr ? ' addr=bad' : ' addr=none') + ((C.bal.staked || {})[o.sym] > 0 ? ' stk=yes' : '')).join(', '),
     'last=' + t('last') + ' prices=' + t('prices') + ' src=' + (C.t.pxSrc || '-') + ' alt=' + Object.entries(C.pxFrom || {}).map(([k, v]) => k + ':' + v).join(','),
     ...(Array.isArray(C.log) ? C.log : []).map(x => new Date(x.t).toISOString() + ' ' + x.w + (x.n > 1 ? ' x' + x.n : '') + ' ' + x.m)].join('\n');
 }
@@ -3436,7 +3445,9 @@ function ncSync() {
 $('ncChain').addEventListener('change', ncSync);
 ncSync();
 $('ncAdd').addEventListener('click', () => {
-  const ch = $('ncChain').value, X = CHAINS[ch], er = $('ncErr');
+  let ch = $('ncChain').value, X = CHAINS[ch]; const er = $('ncErr');
+  /* 「手入力だけ」で near などの id を入れたら、そのチェーンとして足す（アドレスの欄が出るように） */
+  if (!X && ch === '') { const k = Object.keys(CHAINS).find(c => CHAINS[c].id === $('ncId').value.trim().toLowerCase()); if (k) { ch = k; X = CHAINS[k]; } }
   const id = X ? X.id : $('ncId').value.trim().toLowerCase(), sym = X ? X.sym : $('ncSym').value.trim();
   const ct = ch === 'erc20' ? $('ncCt').value.trim() : '', ad = X ? $('ncAddr').value.trim() : '';
   if (!/^[a-z0-9][a-z0-9-]{1,48}$/.test(id)) { er.textContent = 'id は英小文字・数字・ハイフンで入れてください（例 polkadot）。'; return; }
