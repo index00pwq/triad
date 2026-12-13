@@ -169,8 +169,10 @@ solScan  ソラナのステーク用アカウント探しの記録 {ウォレッ
 apr      {eth, link, sol, trx, src}
 chart    価格グラフ {'<id>/<days>': {at, p:[{t, v}, …], src:'cg'|'cb'}}。寿命は chartTtl()、Coinbase から取ったものは10分
 log      診断用の記録 [{t, w:どこで, m:内容, n:続けて起きた回数}] 最新30件。**アドレス・枚数らしき文字列は redact() で伏せてから入れる**
+pxFrom   予備から取った価格の出どころ {id: 'cb'|'pp'|'gt'|'bg'}。CoinGecko から全部取れていれば空
+ppid     CoinPaprika の id を記号から探して覚えたもの {CoinGecko id: CoinPaprika id}
 t        各取得の最終時刻。t.last は「試した」時刻、t.prices は「価格が取れた」時刻。
-         t.pxSrc は価格の出どころ（'cg' CoinGecko / 'cb' Coinbase）。画面の「◯分前に更新」は t.prices で出す
+         t.pxSrc は価格の出どころ（'cg' CoinGecko / 'cb' Coinbase だけ / 'alt' CoinPaprika・Gate.io・Bitget も使った）。画面の「◯分前に更新」は t.prices で出す
 ```
 
 `load()` は浅いマージなので、**`DEF` に実データを書くと新規の訪問者にだけ見える＝公開漏れになる**。
@@ -182,7 +184,11 @@ t        各取得の最終時刻。t.last は「試した」時刻、t.prices �
 | 用途 | エンドポイント |
 |---|---|
 | 価格（全銘柄・JPY/USD＋24h変化率） | `api.coingecko.com/api/v3/simple/price`（`include_24hr_change=true` 付き。`jpy_24h_change` が返る。20秒ごとに変わる `_` を付ける） |
-| 価格の予備（CoinGecko が取れないとき） | `api.coinbase.com/v2/exchange-rates?currency=JPY`（`1 / rates[記号]` が円の価格。BTC・ETH・LINK・SOL・AAVE・LTC・UNI・AVAX と USD。**TRX・NAORIS は無い**。24h変化率も無い） |
+| 価格の予備1（CoinGecko が取れないとき） | `api.coinbase.com/v2/exchange-rates?currency=JPY`（`1 / rates[記号]` が円の価格。BTC・ETH・LINK・SOL・AAVE・LTC・UNI・AVAX と USD。**TRX・NAORIS は無い**。24h変化率も無い） |
+| 価格の予備2（Coinbase に無いコイン） | `api.coinpaprika.com/v1/tickers/{id}?quotes=JPY,USD`（円建て・24h変化率あり。id は `PP` の表、無いコインは `/v1/search` で記号から探して `C.ppid` に覚える。無料は月2万回） |
+| 価格の予備3 | `api.gateio.ws/api/v4/spot/tickers?currency_pair={記号}_USDT`（`last`・`change_percentage`。ドル建て） |
+| 価格の予備4 | `api.bitget.com/api/v2/spot/market/tickers?symbol={記号}USDT`（`lastPr`・`change24h` は比率なので×100。ドル建て） |
+| チャート・日ごとの価格の予備2・3 | `api.gateio.ws/api/v4/spot/candlesticks`（1回1000本。終値は `[2]`）→ `api.bitget.com/api/v2/spot/market/candles`（1回300本まで。終値は `[4]`）。ドル建てを今の為替で円に直す |
 | チャート・日ごとの価格の予備 | `api.exchange.coinbase.com/products/{記号}-USD/candles`（ドル建てだけ。今の為替で円に直す＝目安。1回300本まで。**TRX・NAORIS は無い**） |
 | ETHステークの持分トークン探し | `eth.blockscout.com/api/v2/addresses/{addr}/tokens?type=ERC-20` と `/addresses/{トークン}`（中身が Native20 か） |
 | ETH・LINK・stLINK・AAVE・UNI 残高 | Ethereum JSON-RPC（`ethereum-rpc.publicnode.com` → `eth.llamarpc.com` → `rpc.ankr.com/eth`） |
@@ -217,7 +223,11 @@ t        各取得の最終時刻。t.last は「試した」時刻、t.prices �
 - **ETHのステーク分（Trust Nodes）は Kiln の仕組み（`fetchKiln()`）。** ステークすると、人に送れない「持分」トークン（Kiln の Native20 という契約）がウォレットに入り、`balanceOfUnderlying(自分)`（`0x3af9e669`）が今の ETH 換算の枚数を返す。Trust Nodes 用の契約アドレスは公開情報で見つからなかったので、Blockscout でウォレットの持っているトークンを一覧し、記号に大文字の `ETH` か名前に単語の ETH / Ether を含むもの（**`/eth/i` だと Tether を拾う**）について、中身が Native20 かを Blockscout に聞いて見分ける。聞けなかったものは次の更新で聞き直す
   - 同じアドレスで一度見つけた持分トークンは、一覧から消えても残して数える（Blockscout の一覧が一時的に欠けても見失わないため。全部引き出していれば 0 が返る）。アドレスを変えたら、前のアドレスのステーク分は消す
   - Trust Nodes が本当に Native20 なのかは、実際のウォレットで確かめていない（Coinbase Wallet 用の Native20 で動作確認した）。見つからなければ今までどおり手入力欄を使う
-- **チャートは CoinGecko → だめなら Coinbase のローソク足**（`cbCandles()`）。休み中（`cgHold`）なら最初から Coinbase。ドル建てなので今の為替（`usdJpy()`）で円に直していて、過去の為替の動きは入らない。画面の注記にもそう出す
+- **TRX・NAORIS の価格がいつも取れていなかった**（2026-12-14 ユーザーの指摘）。CoinGecko が回数制限で休むと予備の Coinbase に切り替わるが、Coinbase に TRX・NAORIS が無かったため。ユーザーが選んだ **CoinPaprika → Gate.io → Bitget** を予備に足した（`ALT` / `altFill()` / `fetchPricesAlt()`）。どれもキー不要・ブラウザから直接取れることを確かめてある
+  - 価格の順番：CoinGecko →（休み中・失敗なら）Coinbase → 足りないコインだけ CoinPaprika → Gate.io → Bitget。CoinGecko が答えても抜けているコインがあれば、そこだけ予備で埋める。どこから取ったかは `C.pxFrom`（Diagnostics の `alt=`）。上の更新時刻には「（予備の取得先から）」と出る
+  - Gate.io・Bitget は記号（`exSym()`）で引くので、同じ記号の別のコインを拾うおそれがある。**前回の値と5倍以上違えば使わない**（`pxSane()`）
+  - 見送ったもの：CryptoCompare・MEXC・KuCoin（ブラウザから CORS で断られる）、Binance・OKX・Bybit・HTX・Kraken・bitbank（NAORIS が無い）
+- **チャートは CoinGecko → だめなら Coinbase のローソク足**（`cbCandles()`）**→ Gate.io → Bitget**（`exCandles()`）。休み中（`cgHold`）なら最初から予備。報酬の円換算に使う日ごとの価格（`fetchDailyPx()`）も同じ順ドル建てなので今の為替（`usdJpy()`）で円に直していて、過去の為替の動きは入らない。画面の注記にもそう出す
 
 ---
 
@@ -226,7 +236,9 @@ t        各取得の最終時刻。t.last は「試した」時刻、t.prices �
 ```
 fetchPrices()  MAIN + S.others の価格。CoinGecko → だめなら Coinbase → 少し待って CoinGecko をもう1回
 cg(url)        CoinGecko を呼ぶ。429（や CORS の付かない通信エラー）なら cgHold を1分立てる
-fetchPricesCb() 予備の価格（Coinbase）。CB に対応表。無いコインは前回の値のまま
+fetchPricesAlt(ids) 予備の価格。Coinbase（CB の対応表）→ 足りないコインを altFill() で CoinPaprika → Gate.io → Bitget（ALT）
+exSym(id) / ppId(id) / pxSane(id, jpy)  取引所での記号 / CoinPaprika の id / 前回と5倍以上違う値をはじく
+exCandles(id, days)  Gate.io → Bitget のローソク足（チャートと日ごとの価格の予備）
 rpc()          Ethereum RPC（複数エンドポイントを順に試す）
 fetchEth()     ethAddr から ETH残高 + LINK残高（LINKT）+ stLINK残高
 linkWal()      ウォレットの LINK ＋ stLINK

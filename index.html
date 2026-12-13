@@ -1340,23 +1340,90 @@ async function cg(url) {
     throw e;
   }
 }
-/* 予備の価格。CoinGecko が休み中・取れないときだけ使う。Coinbase の為替表（キー不要・CORS可）。
-   ここに無いコイン（TRX・NAORIS・自分で足したコイン）は前回の値のまま。24時間の変化率も無いので出さない */
+/* Coinbase にあるコイン（予備の価格・ローソク足で使う） */
 const CB = {bitcoin:'BTC', ethereum:'ETH', chainlink:'LINK', solana:'SOL', aave:'AAVE', litecoin:'LTC', uniswap:'UNI', 'avalanche-2':'AVAX',
   near:'NEAR', ripple:'XRP', 'the-open-network':'TON', cosmos:'ATOM', aptos:'APT', dogecoin:'DOGE', binancecoin:'BNB', 'polygon-ecosystem-token':'POL'};
-async function fetchPricesCb() {
-  const j = await getJSON('https://api.coinbase.com/v2/exchange-rates?currency=JPY');
-  const R = j && j.data && j.data.rates;
-  if (!R || !(num(R.BTC) > 0)) throw new Error('empty');
-  const usdPerJpy = num(R.USD), P = Object.assign({}, C.prices);
-  Object.keys(CB).forEach(id => {
-    const r = num(R[CB[id]]); if (!(r > 0)) return;
-    const jpy = 1 / r;
-    P[id] = {jpy, usd:usdPerJpy > 0 ? jpy * usdPerJpy : ((P[id] && P[id].usd) || 0)};
-  });
-  C.prices = P; C.t.prices = Date.now(); C.t.pxSrc = 'cb';
-}
 const wait = ms => new Promise(r => setTimeout(r, ms));
+/* ---------- 予備の取得先（2026-12-14 にユーザーが選んだ CoinPaprika → Gate.io → Bitget） ----------
+   CoinGecko が休み中・取れないとき、Coinbase に無いコイン（TRX・NAORIS・自分で足したコイン）をここから取る。
+   どれもキー不要・ブラウザから直接取れる（CORS可）ことを確かめてある。
+   CoinPaprika は円建てで直接、Gate.io と Bitget はドル（USDT）建てを今の為替で円にする */
+const PP = {bitcoin:'btc-bitcoin', ethereum:'eth-ethereum', chainlink:'link-chainlink', solana:'sol-solana', tron:'trx-tron', aave:'aave-new',
+  litecoin:'ltc-litecoin', uniswap:'uni-uniswap', 'avalanche-2':'avax-avalanche', naoris:'naoris-naoris-protocol', near:'near-near-protocol',
+  ripple:'xrp-xrp', 'the-open-network':'toncoin-the-open-network', cosmos:'atom-cosmos', aptos:'apt-aptos', dogecoin:'doge-dogecoin',
+  binancecoin:'bnb-binance-coin', 'polygon-ecosystem-token':'pol-polygon-ecosystem-token'};
+const ALT_NAME = {cb:'Coinbase', pp:'CoinPaprika', gt:'Gate.io', bg:'Bitget'};
+/* 取引所での記号。CoinGecko の id から引く（MAIN と、その他のコインの sym） */
+function exSym(id) {
+  const c = MAIN.find(x => x.cg === id), o = S.others.find(x => x.id === id);
+  const t = String((c && c.sym) || (o && o.sym) || '').toUpperCase();
+  return /^[A-Z0-9]{2,12}$/.test(t) ? t : '';
+}
+/* CoinPaprika の id。表に無いコインは記号で探して、記号が完全に同じで順位のいちばん上のものを使う（覚えておく） */
+async function ppId(id) {
+  if (PP[id]) return PP[id];
+  if (!C.ppid || typeof C.ppid !== 'object') C.ppid = {};
+  if (C.ppid[id]) return C.ppid[id];
+  const t = exSym(id); if (!t) throw new Error('sym');
+  const j = await getJSON('https://api.coinpaprika.com/v1/search?q=' + encodeURIComponent(t) + '&c=currencies&limit=10');
+  const hit = ((j && j.currencies) || []).filter(c => String(c.symbol).toUpperCase() === t && c.is_active !== false).sort((a, b) => (a.rank || 1e9) - (b.rank || 1e9))[0];
+  if (!hit) throw new Error('none');
+  return C.ppid[id] = hit.id;
+}
+const ALT = [
+  ['pp', async id => {
+    const j = await getJSON('https://api.coinpaprika.com/v1/tickers/' + encodeURIComponent(await ppId(id)) + '?quotes=JPY,USD');
+    const J = j && j.quotes && j.quotes.JPY, U = j && j.quotes && j.quotes.USD;
+    return J && {jpy:num(J.price), usd:U ? num(U.price) : 0, jpy_24h_change:num(J.percent_change_24h), usd_24h_change:U ? num(U.percent_change_24h) : 0};
+  }],
+  ['gt', async (id, fx) => {
+    const t = exSym(id); if (!t || !(fx > 0)) throw new Error('sym');
+    const a = await getJSON('https://api.gateio.ws/api/v4/spot/tickers?currency_pair=' + t + '_USDT');
+    const r = Array.isArray(a) && a[0]; if (!r) throw new Error('none');
+    const u = num(r.last), ch = num(r.change_percentage);
+    return {jpy:u * fx, usd:u, jpy_24h_change:ch, usd_24h_change:ch};
+  }],
+  ['bg', async (id, fx) => {
+    const t = exSym(id); if (!t || !(fx > 0)) throw new Error('sym');
+    const j = await getJSON('https://api.bitget.com/api/v2/spot/market/tickers?symbol=' + t + 'USDT');
+    const r = j && Array.isArray(j.data) && j.data[0]; if (!r) throw new Error('none');
+    const u = num(r.lastPr), ch = num(r.change24h) * 100;
+    return {jpy:u * fx, usd:u, jpy_24h_change:ch, usd_24h_change:ch};
+  }]
+];
+/* 前回と5倍以上違う値は、同じ記号の別のコインを拾ったとみなして使わない */
+const pxSane = (id, jpy) => { const p = C.prices && C.prices[id] && C.prices[id].jpy; return jpy > 0 && !(p > 0 && (jpy / p > 5 || p / jpy > 5)); };
+/* ids の価格を CoinPaprika → Gate.io → Bitget の順に取って P に入れる */
+async function altFill(P, ids, got, from) {
+  if (!ids.length) return;
+  const b = P.bitcoin;
+  let fx = b && b.jpy > 0 && b.usd > 0 ? b.jpy / b.usd : 0;
+  if (!(fx > 0)) { try { fx = await usdJpy(); } catch (e) {} }
+  await Promise.all(ids.map(async id => {
+    for (const [k, f] of ALT) {
+      try { const r = await f(id, fx); if (r && pxSane(id, r.jpy)) { P[id] = r; got.add(id); from[id] = k; return; } } catch (e) {}
+    }
+  }));
+}
+/* 予備：Coinbase の為替表 → 足りないコインだけ CoinPaprika → Gate.io → Bitget */
+async function fetchPricesAlt(ids) {
+  const P = Object.assign({}, C.prices), got = new Set(), from = {};
+  try {
+    const j = await getJSON('https://api.coinbase.com/v2/exchange-rates?currency=JPY');
+    const R = j && j.data && j.data.rates, usdPerJpy = R ? num(R.USD) : 0;
+    if (R) Object.keys(CB).forEach(id => {
+      const r = num(R[CB[id]]); if (!(r > 0) || !pxSane(id, 1 / r)) return;
+      const jpy = 1 / r;
+      /* Coinbase には24時間の変化率が無いので、前回の値を残さず消す（古い変化率を今のものに見せない） */
+      P[id] = {jpy, usd:usdPerJpy > 0 ? jpy * usdPerJpy : ((P[id] && P[id].usd) || 0)};
+      got.add(id); from[id] = 'cb';
+    });
+  } catch (e) {}
+  await altFill(P, ids.filter(id => !got.has(id)), got, from);
+  if (!got.size) throw new Error('alt');
+  const used = [...new Set(Object.values(from))];
+  C.prices = P; C.t.prices = Date.now(); C.t.pxSrc = used.length === 1 && used[0] === 'cb' ? 'cb' : 'alt'; C.pxFrom = from;
+}
 async function fetchPrices() {
   const ids = MAIN.map(c => c.cg).concat(S.others.map(o => o.id)).join(',');
   /* CoinGecko の手前のCDNが同じURLの応答を60秒持っている。
@@ -1368,11 +1435,15 @@ async function fetchPrices() {
   const fromCg = async () => {
     const j = await cg(url());
     if (!j || !j.bitcoin) throw new Error('empty');
-    C.prices = j; C.t.prices = Date.now(); C.t.pxSrc = 'cg';
+    /* CoinGecko が答えたのに抜けているコインがあれば、そこだけ予備から埋める */
+    const miss = ids.split(',').filter(id => !(j[id] && j[id].jpy > 0)), from = {};
+    try { await altFill(j, miss, new Set(), from); } catch (e) {}
+    C.prices = j; C.t.prices = Date.now(); C.t.pxSrc = 'cg'; C.pxFrom = from;
   };
-  if (Date.now() < cgHold) { try { return await fetchPricesCb(); } catch (e) {} }
+  const all = ids.split(',');
+  if (Date.now() < cgHold) { try { return await fetchPricesAlt(all); } catch (e) {} }
   try { return await fromCg(); } catch (e) {}
-  try { return await fetchPricesCb(); } catch (e) {}
+  try { return await fetchPricesAlt(all); } catch (e) {}
   await wait(1500);
   return fromCg();
 }
@@ -1685,7 +1756,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-13k';
+const BUILD = '2026-12-14a';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -2106,7 +2177,7 @@ function oLines(o) {
   /* 枚数が入っているコインだけ、その場で直せる欄を出す */
   if (o.q > 0) lines.push({n:o.sym + '（手入力の分）', q:o.manQ, u:o.sym, v:o.vMan, d, mk:'o' + S.others.findIndex(x => x.id === o.id)});
   /* 枚数はあるのに値段が無い＝ id が CoinGecko と違う。黙って ¥0 にせず、確かめどころを出す */
-  if (o.q > 0 && !(o.p > 0) && C.t.prices && C.t.pxSrc !== 'cb') lines.push({sep:o.sym + ' の値段が取れていません。設定の id（' + o.id + '）が CoinGecko と同じか確かめてください'});
+  if (o.q > 0 && !(o.p > 0) && C.t.prices && C.t.pxSrc === 'cg') lines.push({sep:o.sym + ' の値段が取れていません。設定の id（' + o.id + '）が CoinGecko と同じか確かめてください'});
   return lines;
 }
 function detail(k, sn) {
@@ -2414,8 +2485,8 @@ function priceCoins() {
 /* キャッシュの寿命。「日」は5分、「週」は15分、それより長い期間は1時間。
    どの期間も右端には今の価格を足して描くので、長い期間でも右端は古くならない */
 const chartTtl = days => days <= 1 ? 5 * 60e3 : days <= 7 ? 15 * 60e3 : 3600e3;
-/* 予備（Coinbase）から取ったものは10分で古いとみなし、CoinGecko に戻れるようにする */
-const ttlOf = (hit, days) => hit && hit.src === 'cb' ? Math.min(chartTtl(days), 10 * 60e3) : chartTtl(days);
+/* 予備（Coinbase・Gate.io・Bitget）から取ったものは10分で古いとみなし、CoinGecko に戻れるようにする */
+const ttlOf = (hit, days) => hit && hit.src && hit.src !== 'cg' ? Math.min(chartTtl(days), 10 * 60e3) : chartTtl(days);
 /* ドル→円。価格が取れていれば BTC の usd/jpy 比、無ければ Coinbase の為替表 */
 async function usdJpy() {
   const b = C.prices && C.prices.bitcoin;
@@ -2441,20 +2512,40 @@ async function cbCandles(id, days, gran) {
   if (!raw.length) throw new Error('no data');
   return raw;
 }
+/* Gate.io → Bitget のローソク足（終値）。ドル建てを今の為替で円に直す。Coinbase に無いコイン（TRX・NAORIS など）の予備。
+   1回で Gate.io は1000本、Bitget は300本まで。{raw:[[時刻ms, 円], …], src} の古い順 */
+const exGran = days => days <= 1 ? 900 : days <= 7 ? 3600 : days <= 30 ? 14400 : 86400;
+async function exCandles(id, days) {
+  const t = exSym(id); if (!t) throw new Error('sym');
+  const g = exGran(days), n = Math.min(1000, Math.ceil(days * 86400 / g) + 1), fx = await usdJpy();
+  const GI = {900:'15m', 3600:'1h', 14400:'4h', 86400:'1d'}, BI = {900:'15min', 3600:'1h', 14400:'4h', 86400:'1day'};
+  const tries = [
+    ['gt', async () => (await getJSON('https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=' + t + '_USDT&interval=' + GI[g] + '&limit=' + n)).map(c => [c[0] * 1000, num(c[2])])],
+    ['bg', async () => ((await getJSON('https://api.bitget.com/api/v2/spot/market/candles?symbol=' + t + 'USDT&granularity=' + BI[g] + '&limit=' + Math.min(n, 300))).data || []).map(c => [num(c[0]), num(c[4])])]
+  ];
+  for (const [src, f] of tries) {
+    try {
+      const raw = (await f()).filter(a => a[0] > 0 && a[1] > 0).sort((a, b) => a[0] - b[0]).map(a => [a[0], a[1] * fx]);
+      if (raw.length) return {raw, src};
+    } catch (e) {}
+  }
+  throw new Error('ex');
+}
 async function fetchChart(id, days, force) {
   if (!C.chart) C.chart = {};
   const key = id + '/' + days, hit = C.chart[key];
   if (!force && hit && Date.now() - hit.at < ttlOf(hit, days)) return hit;
-  /* CoinGecko → だめなら（休み中なら最初から）Coinbase。Coinbase に無いコイン（TRX・NAORISなど）は CoinGecko だけ */
+  /* CoinGecko → だめなら（休み中なら最初から）Coinbase → Gate.io → Bitget */
   let raw, src = 'cg';
   try {
-    if (Date.now() < cgHold && CB[id]) throw new Error('hold');
+    if (Date.now() < cgHold) throw new Error('hold');
     const j = await cg('https://api.coingecko.com/api/v3/coins/' + encodeURIComponent(id) + '/market_chart?vs_currency=jpy&days=' + days);
     raw = (j && j.prices) || [];
     if (!raw.length) throw new Error('no data');
   } catch (e) {
-    if (!CB[id]) throw e;
-    raw = await cbCandles(id, days, cbGran(days)); src = 'cb';
+    let ok = false;
+    if (CB[id]) { try { raw = await cbCandles(id, days, cbGran(days)); src = 'cb'; ok = true; } catch (e2) {} }
+    if (!ok) { const x = await exCandles(id, days); raw = x.raw; src = x.src; }
   }
   /* 点が多すぎると重いので、だいたい90点に間引く */
   const step = Math.max(1, Math.floor(raw.length / 90));
@@ -2522,8 +2613,8 @@ function renderPrice() {
   if (onb) strip.scrollLeft = Math.max(0, onb.offsetLeft - (strip.clientWidth - onb.offsetWidth) / 2);
   const mine = pxPos(window._sn || snapshot());
   const key = S.pcoin + '/' + S.pdays, hit = C.chart && C.chart[key], svg = $('psvg'), note = $('pnote'), fig = $('pxFig');
-  /* CoinGecko が休み中でも、Coinbase にあるコインは予備から取れるので待たない */
-  const busyCg = Date.now() < cgHold && !CB[S.pcoin];
+  /* CoinGecko が休み中でも、予備（Coinbase・Gate.io・Bitget）から取りにいくので待たない。記号が無いコインだけ待つ */
+  const busyCg = Date.now() < cgHold && !CB[S.pcoin] && !exSym(S.pcoin);
   const waiting = (pxFail[key] && Date.now() - pxFail[key] < 6e4) || busyCg;
   if (hit) {
     /* 右端に今の価格を足す。チャートの最後と上の大きな数字がずれないように */
@@ -2536,7 +2627,7 @@ function renderPrice() {
       ? t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
       : t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); };
     const ys = p.map(x => x.v), hiV = Math.max(...ys), loV = Math.min(...ys);
-    lineChart(svg, [{y:ys, c:me.col || 'var(--ink)', fill:true}], {x:p.map(x => lab(x.t)), t:p.map(x => x.t), fy:v => v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : Math.round(v).toLocaleString('ja-JP')});
+    lineChart(svg, [{y:ys, c:me.col || 'var(--ink)', fill:true}], {x:p.map(x => lab(x.t)), t:p.map(x => x.t), fy:v => v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : v >= 100 ? Math.round(v).toLocaleString('ja-JP') : v >= 1 ? v.toFixed(2) : v.toPrecision(3)});
     $('pxHl').innerHTML = `<span>高値 ${esc(upx(hiV))}</span><span>安値 ${esc(upx(loV))}</span>`;
     fig.classList.remove('load');
     if (pxDrawn !== key) { kick([svg], dir || 'in'); pxDrawn = key; }
@@ -2544,7 +2635,7 @@ function renderPrice() {
        グラフのデータは円だけなので、ドル表示のときはそのむねを添える */
     note.innerHTML = `この期間で <b style="font-weight:600;color:${df >= 0 ? 'var(--ok)' : 'var(--warn)'}">${df >= 0 ? '+' : '−'}${Math.abs(df).toFixed(1)}%</b>　${esc(agoW(hit.at, '取得'))}` +
       (S.cur === 'usd' ? '　グラフの目盛りは円です' : '') +
-      (hit.src === 'cb' ? '<br>CoinGecko が混んでいたので、Coinbase のドル建てを今の為替で円に直しています' : '');
+      (hit.src && hit.src !== 'cg' ? '<br>CoinGecko が混んでいたので、' + esc(ALT_NAME[hit.src] || hit.src) + ' のドル建てを今の為替で円に直しています' : '');
   } else {
     svg.innerHTML = ''; svg._geo = null; pxPts = null; pxDrawn = '';
     $('pxHl').innerHTML = '';
@@ -2594,8 +2685,10 @@ async function fetchDailyPx(id) {
     ((j && j.prices) || []).forEach(a => { m[dayKey(new Date(a[0]))] = a[1]; });
     if (!Object.keys(m).length) throw new Error('empty');
   } catch (e) {
-    if (!CB[id]) throw e;
-    m = {}; (await cbCandles(id, 365, 86400)).forEach(a => { m[dayKey(new Date(a[0]))] = a[1]; }); src = 'cb';
+    m = {}; let raw = null;
+    if (CB[id]) { try { raw = await cbCandles(id, 365, 86400); src = 'cb'; } catch (e2) {} }
+    if (!raw) { const x = await exCandles(id, 365); raw = x.raw; src = x.src; }
+    raw.forEach(a => { m[dayKey(new Date(a[0]))] = a[1]; });
   }
   C.dpx[id] = {at:Date.now(), m, src}; saveC();
 }
@@ -2617,7 +2710,7 @@ function pxOn(it, d, hmap) {
   if (h && h.px && h.px[it.pk] > 0) return {v:h.px[it.pk], s:'記録'};
   const D = C.dpx && C.dpx[it.id];
   if (!D || !D.m) return null;
-  for (const n of [0, -1, 1, -2, 2, -3, 3]) { const v = D.m[shiftDay(d, n)]; if (v > 0) return {v, s:D.src === 'cb' ? 'Coinbase（ドルを今の為替で換算）' : 'CoinGecko'}; }
+  for (const n of [0, -1, 1, -2, 2, -3, 3]) { const v = D.m[shiftDay(d, n)]; if (v > 0) return {v, s:D.src && D.src !== 'cg' ? (ALT_NAME[D.src] || D.src) + '（ドルを今の為替で換算）' : 'CoinGecko'}; }
   return null;
 }
 let rwRows = [];
@@ -2679,7 +2772,7 @@ function diagText() {
   const t = k => C.t[k] ? new Date(C.t[k]).toISOString() : '-';
   return ['Triad ' + BUILD, new Date().toISOString(), navigator.userAgent, 'standalone=' + standalone() + ' online=' + navigator.onLine,
     'cgHold=' + (Date.now() < cgHold), 'jobs ' + Object.keys(JOBS).map(k => k + ':' + (status[k] || '-')).join(' '),
-    'last=' + t('last') + ' prices=' + t('prices') + ' src=' + (C.t.pxSrc || '-'),
+    'last=' + t('last') + ' prices=' + t('prices') + ' src=' + (C.t.pxSrc || '-') + ' alt=' + Object.entries(C.pxFrom || {}).map(([k, v]) => k + ':' + v).join(','),
     ...(Array.isArray(C.log) ? C.log : []).map(x => new Date(x.t).toISOString() + ' ' + x.w + (x.n > 1 ? ' x' + x.n : '') + ' ' + x.m)].join('\n');
 }
 function renderSet() {
@@ -2897,7 +2990,7 @@ function setTotal(v) {
 /* 取れなかったときに「たった今更新・取れませんでした」と食い違わないよう、出している価格の時刻を言う */
 const updLabel = () => !C.t.prices ? 'まだ取得していません'
   : status['価格'] === 'ng' ? '価格は ' + fmtTime(C.t.prices) + ' 時点・いまは取れませんでした'
-  : agoW(C.t.prices, '更新') + (C.t.pxSrc === 'cb' ? '（Coinbaseから）' : '');
+  : agoW(C.t.prices, '更新') + (C.t.pxSrc === 'cb' ? '（Coinbaseから）' : C.t.pxSrc === 'alt' ? '（予備の取得先から）' : '');
 function sparkSvg(v) {
   const lo = Math.min(...v), hi = Math.max(...v), n = v.length, r = hi - lo || 1;
   const pts = v.map((x, i) => (i / (n - 1) * 100).toFixed(2) + ' ' + (6 + (1 - (x - lo) / r) * 30).toFixed(2));
