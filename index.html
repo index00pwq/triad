@@ -104,7 +104,7 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
 .notice button{margin-top:8px}
 </style>
 <header class="top">
-  <div class="brand">TRIAD</div>
+  <div class="brand"><svg class="logo" viewBox="0 0 32 32" aria-hidden="true"><circle cx="12" cy="12.5" r="7.2" fill="var(--btc)"/><circle cx="20" cy="12.5" r="7.2" fill="var(--eth)"/><circle cx="16" cy="19.5" r="7.2" fill="var(--link)"/></svg><span>TRIAD</span></div>
   <div class="acts">
     <button class="iconbtn" id="theme" aria-label="配色を切り替え">
       <svg width="19" height="19" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.6" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 3.4a8.6 8.6 0 0 1 0 17.2z" fill="currentColor"/></svg>
@@ -198,8 +198,9 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
     <div class="tgap" id="tgap"></div>
   </div>
   <div class="card">
-    <div class="chd"><h2>Unit Prices</h2><span>1枚あたり・24h</span></div>
-    <div id="upxrows"></div>
+    <div class="chd"><h2>Unit Prices</h2><span>横にめくれます　→</span></div>
+    <div class="upx" id="upxrows"></div>
+    <p class="pxnote" id="upxNote" hidden>24時間の動きは、次に下に引いて更新したときから出ます。</p>
   </div>
 </section>
 
@@ -688,7 +689,7 @@ html[data-nav=pop] .view.on{animation:vpop .3s var(--ease) backwards}
 @keyframes vpush{from{opacity:0;transform:translate3d(40px,0,0)}}
 @keyframes vpop{from{opacity:.3;transform:translate3d(-28px,0,0)}}
 /* 長押しで文字選択やメニューが出ないように（ボタン・タブ・行）。入力欄は選べるまま */
-button,.tabs,.chips,.pxrow,.skrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+button,.tabs,.chips,.pxrow,.tick,.skrow{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 input,textarea{-webkit-user-select:text;user-select:text}
 /* チャート画面：コインをめくると、めくった向きから入ってくる。期間を変えたらその場で入れ替わる */
 .in-r{animation:inr .38s var(--ease) both}
@@ -900,6 +901,54 @@ input[type=date]::-webkit-calendar-picker-indicator{opacity:.55}
 /* カードの見出しの頭に、アクセント色の短い線 */
 .card>h2,.card>.chd>h2{display:flex;align-items:center;gap:10px}
 .card>h2::before,.card>.chd>h2::before{content:"";width:4px;height:18px;border-radius:4px;background:linear-gradient(180deg,var(--acc),var(--acc2))}
+
+/* ----- 2026-12-13 さらに：ロゴ・選んだタブのグラデ・横にめくる値段の札・行のタイル・買った分のカード ----- */
+.brand{display:flex;align-items:center;gap:10px;background:none;color:var(--ink)}
+.brand span{background:linear-gradient(100deg,var(--ink),var(--mute));-webkit-background-clip:text;background-clip:text;color:transparent}
+.logo{width:28px;height:28px;flex:none}
+.logo circle{opacity:.85;mix-blend-mode:screen}
+html[data-theme=light] .logo circle{mix-blend-mode:multiply}
+/* 選んだタブは、アクセント色のグラデの丸い下地に白い文字 */
+.tabs nav::before{background:var(--acc);background:linear-gradient(120deg,var(--acc),var(--acc2));box-shadow:0 8px 18px -10px var(--acc)}
+.tabs button.on{color:var(--onacc)}
+/* Unit Prices：横にめくる札。カードの端から端まで使う */
+.upx{display:flex;gap:10px;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scroll-padding:0 20px;
+  margin:14px -20px 0;padding:4px 20px 10px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.upx::-webkit-scrollbar{display:none}
+.upx>.empty{margin:0}
+.tick{flex:0 0 136px;scroll-snap-align:start;border-radius:22px;padding:14px 14px 13px;cursor:pointer;display:grid;gap:8px;
+  border:1px solid var(--rim);border-color:color-mix(in srgb,var(--c) 24%,var(--rim));
+  background:var(--paper);background:linear-gradient(160deg,color-mix(in srgb,var(--c) 20%,var(--card)),var(--card) 72%);
+  box-shadow:0 12px 24px -18px var(--c);transition:transform .34s var(--ease)}
+.tick:active{transform:scale(.96);transition-duration:.06s}
+.tick:focus-visible{outline:2px solid var(--acc);outline-offset:3px}
+.tick .tt{display:flex;justify-content:space-between;align-items:center}
+.tick .coin{width:32px;height:32px}
+.tick .ch{font:600 11px Inter,sans-serif;padding:3px 8px;border-radius:99px;background:var(--paper);color:var(--mute)}
+.tick .ch.up{color:var(--ok);background:color-mix(in srgb,var(--ok) 12%,transparent)}
+.tick .ch.dn{color:var(--warn);background:color-mix(in srgb,var(--warn) 12%,transparent)}
+.tick .sym{font:700 13px Inter,sans-serif;color:var(--mute);margin-top:4px}
+.tick .go{color:var(--faint);margin-left:5px}
+.tick .p{font:700 17px Inter,sans-serif;letter-spacing:-.02em;color:var(--ink)}
+/* Assets の行は、1コイン1枚のタイル */
+.rows{display:grid;gap:8px;margin-top:12px}
+.row{border-top:0;background:var(--paper);border-radius:20px;padding:12px;grid-template-columns:34px minmax(0,1fr) auto;gap:2px 10px}
+.row .coin{width:34px;height:34px}
+.row:first-child{border-top:0}
+/* 買った分のプレビューは、選んだコインの色のカード */
+.bprev{--c:var(--acc);position:relative;overflow:hidden;isolation:isolate;border:0;border-radius:22px;padding:18px;
+  color:var(--hink);--ink:var(--hink);--mute:var(--hmute);
+  background:var(--hbase);
+  background:radial-gradient(110% 140% at 0% 0%,color-mix(in srgb,var(--c) 85%,transparent),transparent 66%),
+    radial-gradient(90% 120% at 110% 120%,color-mix(in srgb,var(--acc) 55%,transparent),transparent 62%),
+    color-mix(in srgb,var(--c) 18%,var(--hbase));
+  box-shadow:inset 0 0 0 1px var(--hrim),0 18px 34px -22px color-mix(in srgb,var(--c) 80%,transparent)}
+.bprev::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(118deg,var(--hsheen),transparent 36%)}
+.bprev b{color:var(--hink)}
+.bprev .big b{background:none;-webkit-background-clip:border-box;background-clip:border-box;color:var(--hink);font:700 26px Inter,sans-serif;letter-spacing:-.03em}
+/* Buy Log の行の頭にコインの印 */
+.blrow2 .t{align-items:center}
+.blrow2 .coin{width:28px;height:28px;font-size:9px}
 </style>
 <div class="tabs"><nav>
   <button class="on" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>Assets</button>
@@ -1551,7 +1600,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-13h';
+const BUILD = '2026-12-13i';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1718,6 +1767,7 @@ function bCalc() {
 function bPreview() {
   const r = bCalc(), sym = r.k ? symOf(r.k) : '';
   if (!(r.q > 0) || !(r.px > 0)) { $('bPrev').innerHTML = ''; return; }
+  $('bPrev').style.setProperty('--c', r.k ? colOf(r.k) : 'var(--acc)');
   $('bPrev').innerHTML =
     `<div class="big"><span>払った額</span><b>${r.fx > 0 ? mny(r.yen) : '—'}</b></div>` +
     (bf.cur === 'usd' && !S.hide ? `<div><span>ドルでは</span><b>${'$' + r.paid.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}</b></div>` : '') +
@@ -2028,7 +2078,6 @@ function renderHome(sn) {
 }
 /* 1枚あたりの値段の一覧。BTC・ETH・LINK と、枚数が入っているその他のコイン。
    行をタップするとチャート画面（v-px）に切り替わる */
-let upxAll = false;
 function renderUpx(sn) {
   const P = C.prices || {};
   const list = MAIN.map(c => ({id:c.cg, sym:c.sym, col:c.color}))
@@ -2036,18 +2085,19 @@ function renderUpx(sn) {
     .filter(c => P[c.id] && P[c.id].jpy > 0);
   pxList = list;
   const some24 = list.some(c => isFinite(P[c.id].jpy_24h_change));
-  /* 並びはチャート画面のめくる順（pxList）のまま。画面には5つまで出して、残りは「すべて見る」で開く */
-  $('upxrows').innerHTML = list.length
-    ? list.filter((c, i) => upxAll || i < 5).map(c => {
+  /* 横にめくるコインの札。並びはチャート画面のめくる順（pxList）と同じ。描き直してもめくった位置は保つ */
+  const box = $('upxrows'), sl = box.scrollLeft;
+  box.innerHTML = list.length
+    ? list.map(c => {
         const ch = P[c.id].jpy_24h_change, has = typeof ch === 'number' && isFinite(ch);
-        return `<div class="pxrow" data-px="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(c.sym)}の値動きを見る">
-          ${coinTok(c.sym, c.col)}
+        return `<div class="tick" data-px="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(c.sym)}の値動きを見る" style="--c:${c.col}">
+          <div class="tt">${coinTok(c.sym, c.col)}<span class="ch num ${has ? (ch >= 0 ? 'up' : 'dn') : ''}">${has ? (ch >= 0 ? '+' : '−') + Math.abs(ch).toFixed(1) + '%' : '—'}</span></div>
           <div class="sym">${esc(c.sym)}<span class="go" aria-hidden="true">›</span></div>
-          <div class="p num">${esc(upx(P[c.id].jpy))}</div>
-          <div class="ch num" style="color:${has ? (ch >= 0 ? 'var(--ok)' : 'var(--warn)') : 'var(--mute)'}">${has ? (ch >= 0 ? '+' : '−') + Math.abs(ch).toFixed(1) + '%' : '—'}</div></div>`;
-      }).join('') + (list.length > 5 ? `<div class="hmore"><button class="btn sm" data-upxall="1">${upxAll ? '5つに戻す' : 'すべて見る（' + list.length + '）'}</button></div>` : '') +
-      (some24 ? '' : '<p class="pxnote">24時間の動きは、次に下に引いて更新したときから出ます。</p>')
+          <div class="p num">${esc(upx(P[c.id].jpy))}</div></div>`;
+      }).join('')
     : '<p class="empty">価格を取得すると出ます。</p>';
+  box.scrollLeft = sl;
+  $('upxNote').hidden = some24 || !list.length;
 }
 function renderPlan() {
   renderBuyForm();
@@ -2064,7 +2114,7 @@ function renderBuyLog() {
              '届く ' + qty(b.q, 8) + ' ' + sym].filter(Boolean).join(' ・ ')
           : '約 ' + qty(b.q, decOf(b.k)) + ' ' + sym + '（価格の記録なし）';
         return `<div class="blrow2${bf.edit === idx ? ' ed' : ''}" data-bedit="${idx}" role="button" tabindex="0" aria-label="${esc(b.d)} ${esc(sym)} の記録を直す">
-          <div class="t"><span class="num">${esc(b.d.replace(/-/g, '/'))}</span><span>${esc(sym)}</span><span class="num">${mny(b.yen)}</span></div>
+          <div class="t">${coinTok(sym, colOf(b.k))}<span class="num">${esc(b.d.replace(/-/g, '/'))}</span><span>${esc(sym)}</span><span class="num">${mny(b.yen)}</span></div>
           <div class="s num">${b.w ? '<b style="font-weight:500;color:var(--ink)">届くのを待っています</b> ・ ' : ''}${esc(det)}</div>
           <button class="del" data-delbuy="${idx}">取り消す</button></div>`;
       }).join('') + (S.buys.length > 60 ? `<p class="note">直近60件を表示しています（全${S.buys.length}件）。</p>` : '')
@@ -2910,7 +2960,6 @@ document.addEventListener('click', e => {
     if (d.dataset.armed && Date.now() - d.dataset.armed > 400) { S.history = S.history.filter(h => h.d !== d.dataset.del); save(); renderHist(); }
     else if (!d.dataset.armed) { d.dataset.armed = Date.now(); d.textContent = 'もう一度押すと削除'; setTimeout(() => { if (d.isConnected) { delete d.dataset.armed; d.textContent = '削除'; } }, 3000); }
   }
-  if (e.target.closest('[data-upxall]')) { upxAll = !upxAll; renderUpx(window._sn || snapshot()); return; }
   if (e.target.closest('[data-hall]')) { hAll = !hAll; renderHist(); return; }
   const hx = e.target.closest('[data-hx]');
   if (hx && !e.target.closest('button') && !e.target.closest('.dwrap')) {
