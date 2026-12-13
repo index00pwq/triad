@@ -7,16 +7,16 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Triad">
-<meta name="theme-color" content="#fcfcfd">
+<meta name="theme-color" content="#f3f3f0">
 <meta name="robots" content="noindex,nofollow">
-<script>try{var _t=(JSON.parse(localStorage.getItem('triad.v1'))||{}).theme||'auto';var _d=_t==='dark'||(_t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=_d?'dark':'light';document.documentElement.style.background=_d?'#0b0c0f':'#fcfcfd';}catch(e){}</script>
+<script>try{var _t=(JSON.parse(localStorage.getItem('triad.v1'))||{}).theme||'auto';var _d=_t==='dark'||(_t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=_d?'dark':'light';document.documentElement.style.background=_d?'#08090b':'#f3f3f0';}catch(e){}</script>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-180.png">
 <title>Triad</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&family=Inter:wght@300;400;500;600&family=Noto+Sans+JP:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: quiet private-bank statement — calm, exact, generous air
    IDEA: a custodian's account ledger printed on heavy white stock
@@ -25,18 +25,18 @@
    LAYOUT: one phone column, big total on top, ring, rows, bottom tab bar */
 /* 色は全部ここ。ライトが既定で、html[data-theme=dark] が上書きする */
 :root{color-scheme:light;
---bg:#fcfcfd;--card:#fff;--paper:#f6f6f9;--soft:#edeef3;--line:#e4e5ec;
---ink:#13151a;--mute:#6c7280;--faint:#9aa0ad;
---glass:rgba(252,252,253,.84);
---shadow:0 1px 1px rgba(19,21,26,.03),0 10px 28px -16px rgba(19,21,26,.14);
+--bg:#f3f3f0;--card:#fff;--paper:#f2f2ef;--soft:#e6e6e1;--line:#ebebe6;--raise:#fff;
+--ink:#111214;--mute:#696b72;--faint:#a1a3a9;
+--glass:rgba(255,255,255,.8);
+--shadow:0 1px 2px rgba(17,18,20,.04),0 14px 34px -22px rgba(17,18,20,.22);
 --btc:#c2682a;--eth:#6d64c6;--link:#2a52d8;--other:#a9aeba;--sol:#2b9487;--trx:#bd3f4b;
 --x1:#3a7fb0;--x2:#a3478f;--x3:#5b8f3e;--x4:#7f8a2e;--x5:#4f6d8f;--x6:#7d7064;
 --ok:#1b7a4c;--warn:#b4382f}
 html[data-theme=dark]{color-scheme:dark;
---bg:#0b0c0f;--card:#111317;--paper:#161920;--soft:#1c2027;--line:#24272f;
---ink:#edeff4;--mute:#8d93a2;--faint:#6b7280;
---glass:rgba(11,12,15,.84);
---shadow:0 1px 1px rgba(0,0,0,.5),0 14px 34px -18px rgba(0,0,0,.8);
+--bg:#08090b;--card:#111214;--paper:#18191c;--soft:#222328;--line:#1f2024;--raise:#2b2c31;
+--ink:#f0f0ec;--mute:#8d8f96;--faint:#5f6168;
+--glass:rgba(22,23,26,.8);
+--shadow:0 0 0 1px #1d1e22;
 --btc:#dd8b4c;--eth:#9a91ee;--link:#5d86ff;--other:#737a8a;--sol:#3fc6b1;--trx:#ef6f7a;
 --x1:#6aa9d8;--x2:#d77cc3;--x3:#86bd66;--x4:#b4c05a;--x5:#7f9cc0;--x6:#a89a8c;
 --ok:#4cc38a;--warn:#ef6f64}
@@ -183,15 +183,13 @@ h1,h2,h3{font-family:"Cormorant Garamond","Hiragino Mincho ProN",serif;font-weig
 <section class="view on" id="v-home">
   <div class="card">
     <h2 id="homeTitle">Allocation</h2>
-    <p class="lead" id="homeLead">コインごとに、総資産に占める割合です。太い輪が今、外側の細い輪が目標（BTC・ETH・LINK・その他）。行をタップすると内訳が出ます。</p>
     <div class="ringbox"><svg class="ring" id="ring" viewBox="0 0 300 300" role="img" aria-label="コインごとの割合と目標"></svg></div>
     <div class="legend" id="ringLeg"><span>目標</span><span class="cur">今</span></div>
     <div class="rows" id="rows"></div>
     <div class="tgap" id="tgap"></div>
   </div>
   <div class="card">
-    <h2>Unit Prices</h2>
-    <p class="lead">1枚あたりの値段です。右の数字はこの24時間での動き。行をタップすると、そのコインの値動きが出ます。</p>
+    <div class="chd"><h2>Unit Prices</h2><span>1枚あたり・24h</span></div>
     <div id="upxrows"></div>
   </div>
 </section>
@@ -416,11 +414,6 @@ html.pxscrub .pxtip{opacity:0}
       <p class="err" id="hErr" aria-live="polite"></p>
       <p class="note">同じ日付があれば上書きします。比率は、その日の記録があればそのまま、なければ今の比率を使います。一覧の金額をタップすると、ここに読み込みます。</p>
     </details>
-  </div>
-  <div class="card">
-    <h2>vs Target</h2>
-    <p class="lead">記録のある最初の日からずっと目標比率を保っていたら、今いくらになっていたかの試算です。</p>
-    <div id="vstarget"></div>
   </div>
   <div class="card">
     <h2>Yearly</h2>
@@ -708,6 +701,103 @@ input,textarea{-webkit-user-select:text;user-select:text}
   background:linear-gradient(100deg,transparent 30%,var(--soft) 50%,transparent 70%) var(--paper);background-size:220% 100%;
   animation:shim 1.2s linear infinite}
 @keyframes shim{from{background-position:120% 0}to{background-position:-120% 0}}
+
+/* ===== デザイン（2026-12-13 に一新） =====
+   枠線と影を減らし、余白と文字の階層で見せる。カードの見出しは小さな英字ラベル、大きな数字は Inter の細め（300）。
+   カードは枠なしの面（ダークは影の代わりに1pxの縁＝--shadow）。切り替えは iOS 風の下地が付くセグメント。
+   下のタブは浮いた丸い帯で、選んだタブに下地が滑る。色は上の変数だけを使う */
+.wrap{padding-bottom:calc(116px + env(safe-area-inset-bottom))}
+.top{padding:16px 0 4px}
+.brand{font-size:21px;letter-spacing:.34em}
+.iconbtn{width:40px;height:40px;border:0;background:var(--card);box-shadow:var(--shadow);color:var(--ink)}
+.iconbtn:active{border-color:transparent}
+.hero{padding:22px 2px 6px}
+.hero .lab{font:600 10px Inter,sans-serif;letter-spacing:.22em;color:var(--faint)}
+.hero .total{font-weight:300;font-size:clamp(42px,13vw,60px);letter-spacing:-.04em;margin-top:8px}
+.hero .sub{font-size:12.5px;margin-top:8px;gap:6px 12px}
+.pills{gap:6px;margin-top:14px}
+.pills{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.pills:empty{display:none}
+.pill{border:0;background:var(--card);box-shadow:var(--shadow);padding:8px 10px;border-radius:12px;flex-direction:column;align-items:flex-start;gap:1px}
+.pill i{font-size:9.5px;letter-spacing:.14em}
+.pill b{font-size:13px}
+.chip{border-radius:10px}
+.notice{border:0;background:var(--card);box-shadow:var(--shadow);border-radius:18px;font-size:13px;line-height:1.75;padding:14px 16px;margin-top:10px}
+.notice .step{margin-top:10px}
+.card{border:0;border-radius:24px;padding:22px 20px 20px;margin-top:12px}
+.card h2{font:600 11px/1.3 Inter,"Noto Sans JP",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+.card .lead,.gin .lead{font-size:12.5px;line-height:1.8;color:var(--mute);margin-top:8px}
+.chd{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.chd span{font-size:11px;color:var(--faint)}
+.note{font-size:11.5px;line-height:1.75;color:var(--faint)}
+.empty{font-size:13px}
+.grp{border:0;border-radius:24px;margin-top:12px}
+.grp>summary{padding:18px 20px}
+.grp .gt{font:600 16px/1.3 Inter,"Noto Sans JP",sans-serif;letter-spacing:-.005em}
+.grp .gh{font-size:12px;margin-top:3px}
+.gin h3{font:600 11px/1.3 Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+.slead{font-size:12px;color:var(--faint);margin:14px 4px 0}
+#pxTitle{font:600 24px Inter,sans-serif;letter-spacing:-.01em;text-transform:none;color:var(--ink)}
+.pxbig{font-weight:300;font-size:44px;letter-spacing:-.035em}
+.pxmine h3{font:600 11px Inter,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--mute)}
+/* 部品 */
+.btn{border:0;background:var(--paper);font-size:14px}
+.btn.dark{background:var(--ink);color:var(--bg)}
+.btn.sm{min-height:34px;padding:0 15px;font-size:12.5px}
+.del,.del2,.pbtn{color:var(--faint)}
+.del2,.pbtn{border:0;background:var(--paper)}
+input,textarea,select{border:1px solid transparent;background:var(--paper);transition:border-color .2s,background-color .2s}
+input:focus,textarea:focus,select:focus{border-color:var(--soft);background:var(--card)}
+.field label{font-size:12px}
+.autoq{border:0}
+.seg{border:0;background:var(--paper);padding:3px;border-radius:12px;margin-top:16px}
+.seg button{min-height:32px;border-radius:9px;padding:0 14px;font-size:11px}
+.seg button.on,.pxseg button.on{background:var(--raise);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08),0 3px 10px -4px rgba(0,0,0,.22)}
+.pxseg{background:var(--paper);border-radius:12px;padding:3px;gap:0}
+.pxseg button{min-height:32px;border-radius:9px;font-size:12.5px}
+.bprev{background:var(--paper);border-radius:16px}
+/* Assets */
+.ringbox{padding:18px 0 6px}
+.ring{width:min(62vw,240px)}
+.ring .c.sel{stroke-width:22}
+.legend{font-size:11px;gap:14px;margin-top:4px}
+.rows{margin-top:8px}
+.row{grid-template-columns:8px minmax(0,1fr) auto;gap:2px 12px;padding:13px 0}
+.dot{width:8px;height:8px}
+.row .nm{font:600 14px Inter,sans-serif;letter-spacing:.02em}
+.row .q{font-size:12px}
+.row .pct{font-size:17px;letter-spacing:-.01em}
+.row .gap{font-size:11px;color:var(--faint)}
+.bar{height:3px;margin-top:6px}
+.bar i{border-radius:3px}
+.bar b{top:-3px;bottom:-3px;width:1.5px;background:var(--mute)}
+.tgap{margin-top:4px;padding-top:12px}
+.tgap:empty{display:none}
+.tgn{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:12.5px;color:var(--mute)}
+.lnk{text-decoration:none;color:var(--ink);font-weight:600;padding:6px 0}
+.pxrow{grid-template-columns:8px minmax(0,1fr) auto auto;padding:12px 0}
+.pxrow .sym{font:600 14px Inter,sans-serif;letter-spacing:.02em}
+.pxrow .p{font-size:16px}
+.pxrow .ch{font-size:12px;min-width:52px}
+.hmore{display:flex;justify-content:center;margin-top:12px}
+/* Trend の一覧。行をタップするとコインごとの割合が開く */
+.hrow{grid-template-columns:minmax(0,1fr) auto auto;gap:0 12px;padding:10px 0;cursor:pointer}
+.hrow .hd{font-size:13px;color:var(--mute)}
+.hrow .hv{border:0;background:none;color:var(--ink);font:500 15px Inter,sans-serif;cursor:pointer;padding:0;text-align:right}
+.hrow .hv i{font-style:normal;font-size:11px;margin-left:8px}
+.hrow .del{min-height:32px;font-size:12px}
+.hrow .stack{height:6px;margin-top:10px}
+.hsh{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;padding-bottom:4px;font-size:12px;color:var(--mute);white-space:normal}
+.hsh i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px}
+.hlist .hrow:first-child{border-top:0}
+.hrow:active>.hd{opacity:.55}
+/* 下のタブ：浮いた丸い帯 */
+.tabs{left:50%;right:auto;bottom:calc(10px + env(safe-area-inset-bottom));transform:translateX(-50%);width:min(520px,calc(100% - 24px));
+  border:1px solid var(--line);border-radius:26px;padding:5px;box-shadow:0 18px 40px -18px rgba(0,0,0,.35)}
+.tabs nav{max-width:none}
+.tabs button{min-height:48px;font-size:9px;gap:3px;position:relative;z-index:1}
+.tabs button svg{width:21px;height:21px}
+.tabs nav::before{top:0;bottom:0;height:auto;background:var(--paper);border-radius:21px}
 </style>
 <div class="tabs"><nav>
   <button class="on" data-v="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>Assets</button>
@@ -850,6 +940,7 @@ const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
   addrName:{},           /* アドレスごとの名前 {アドレス: '名前'} */
   bkAt:0,                /* 最後にバックアップした時刻 */
   bkNag:true, bkSnooze:0, /* バックアップの催促を出すか / 「あとで」を押した時刻 */
+  a2hsOff:false,         /* 「ホーム画面に追加」のお知らせを閉じたか */
   lock:null};            /* 画面ロック {salt, hash, wa:資格情報ID} */
 
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ? Object.assign(structuredClone(d), v) : structuredClone(d); } catch(e) { return structuredClone(d); } };
@@ -983,7 +1074,7 @@ function migrate() {
   /* チャート画面はタブではないので覚えない。開き直したら Assets から */
   if (!['home', 'plan', 'stake', 'hist', 'set'].includes(S.view)) S.view = 'home';
   S.bkAt = +S.bkAt || 0;
-  S.bkNag = S.bkNag !== false; S.bkSnooze = +S.bkSnooze || 0;
+  S.bkNag = S.bkNag !== false; S.bkSnooze = +S.bkSnooze || 0; S.a2hsOff = S.a2hsOff === true;
   if (S.lock && !(S.lock.salt && S.lock.hash)) S.lock = null;
   /* 記録にステーク枚数が無い古い行でも落ちないように */
   S.history.forEach(h => { if (!h.sq || typeof h.sq !== 'object') h.sq = {}; });
@@ -1358,7 +1449,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-13e';
+const BUILD = '2026-12-13f';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1728,16 +1819,10 @@ const decOf = k => k === 'btc' || k === 'eth' ? 6 : k === 'link' ? 2 : 4;
 const tgtOf = k => num(S.tgt && S.tgt[k]) > 0 ? num(S.tgt[k]) : 0;
 const tgtKeys = () => allKeys().filter(k => tgtOf(k) > 0);
 const tgtSum = () => tgtKeys().reduce((a, k) => a + tgtOf(k), 0);
-/* Trend・vs Target は記録が4分類（BTC・ETH・LINK・その他）なので、目標もそれに束ねる。決めていなければ null */
-function catT() {
-  const K = tgtKeys(); if (!K.length) return null;
-  const t = {btc:tgtOf('btc'), eth:tgtOf('eth'), link:tgtOf('link'), other:0};
-  K.forEach(k => { if (k.indexOf('o:') === 0) t.other += tgtOf(k); });
-  return t;
-}
 /* Assets の主役：コインごとの割合。BTC・ETH・LINK はいつも出し、その他は持っているか目標を決めたものだけ1枚ずつ */
 function coinList(sn) {
-  const main = MAIN.map(c => coinInfo(c.k, sn));
+  /* BTC・ETH・LINK も、持っていなくて目標も無ければ出さない（何も取れていないうちは全部出す） */
+  const main = MAIN.map(c => coinInfo(c.k, sn)).filter(x => !sn.total || x.v > 0 || x.q > 0 || tgtOf(x.k) > 0);
   const oth = sn.others.filter(o => o.v > 0 || o.q > 0 || tgtOf('o:' + o.id) > 0).map(o => coinInfo('o:' + o.id, sn))
     .sort((a, b) => b.v - a.v);
   const list = main.concat(oth).map(x => ({...x, r:sn.total ? x.v / sn.total : 0, t:tgtOf(x.k)}));
@@ -1754,8 +1839,8 @@ function segs(cx, r, w, list, cls, tap) {
   });
   return s;
 }
-/* 輪：内側の太い輪がコインごとの今の割合、外側の細い輪が目標（BTC・ETH・LINK・その他）。
-   まん中には選んでいるコインの割合を大きく出す。輪をタップするとそのコイン、まん中をタップすると次のコイン */
+/* 輪：内側の輪がコインごとの今の割合、外側の細い輪がコインごとの目標。
+   まん中には選んでいるコインの割合を大きく出す（最初はいちばん大きいコイン）。輪をタップするとそのコイン */
 function renderRing(sn) {
   const list = coinList(sn), has = sn.total > 0;
   const byShare = list.filter(x => x.v > 0).sort((a, b) => b.v - a.v);
@@ -1765,12 +1850,11 @@ function renderRing(sn) {
   $('ringLeg').hidden = !T.length;
   $('ring').innerHTML =
     (T.length ? `<circle cx="150" cy="150" r="138" fill="none" stroke="var(--soft)" stroke-width="3"/>` + segs(150, 138, 3, T, 't') : '') +
-    `<circle cx="150" cy="150" r="112" fill="none" stroke="var(--soft)" stroke-width="22"/>` +
-    (has ? segs(150, 112, 22, byShare.map(x => ({k:x.k, col:x.col, f:x.r})), 'c', true) : '') +
-    `<circle cx="150" cy="150" r="92" fill="transparent" data-ringnext="1" class="rc"/>` +
-    `<text x="150" y="128" text-anchor="middle" font-size="16" font-weight="500" fill="${sel ? sel.col : 'var(--mute)'}" font-family="Inter" pointer-events="none">${sel ? esc(sel.sym) : ''}</text>` +
-    `<text x="150" y="172" text-anchor="middle" font-size="44" font-weight="500" fill="var(--ink)" font-family="Inter" pointer-events="none">${sel ? (sel.r * 100).toFixed(1) + '%' : '—'}</text>` +
-    `<text x="150" y="198" text-anchor="middle" font-size="13" fill="var(--mute)" font-family="Noto Sans JP" pointer-events="none">${sel ? (byShare.length > 1 ? 'タップで次のコイン' : '総資産に占める割合') : '価格と残高を取得すると出ます'}</text>`;
+    `<circle cx="150" cy="150" r="114" fill="none" stroke="var(--soft)" stroke-width="16"/>` +
+    (has ? segs(150, 114, 16, byShare.map(x => ({k:x.k, col:x.col, f:x.r})), 'c', true) : '') +
+    `<text x="150" y="130" text-anchor="middle" font-size="15" font-weight="600" letter-spacing="2" fill="${sel ? sel.col : 'var(--mute)'}" font-family="Inter" pointer-events="none">${sel ? esc(sel.sym) : ''}</text>` +
+    `<text x="150" y="174" text-anchor="middle" font-size="46" font-weight="400" letter-spacing="-1.5" fill="var(--ink)" font-family="Inter" pointer-events="none">${sel ? (sel.r * 100).toFixed(1) + '%' : '—'}</text>` +
+    `<text x="150" y="200" text-anchor="middle" font-size="12" fill="var(--mute)" font-family="Noto Sans JP" pointer-events="none">${sel ? '総資産に占める割合' : '価格と残高を取得すると出ます'}</text>`;
 }
 function oLines(o) {
   const lines = [];
@@ -1829,17 +1913,14 @@ function renderHome(sn) {
   /* 目標との差は、脇役として下に小さくまとめる。目標は決めなくてもよい */
   const K = tgtKeys(), ts = tgtSum();
   $('tgap').innerHTML = !K.length
-    ? `<p class="note" style="margin-top:0">目標は決めなくても使えます。決めると、ここに目標との差が出ます。</p><div class="step"><button class="btn sm" data-go="set" data-open="g-plan">目標を決める</button></div>`
-    : !has ? '' : `<div class="tgh">目標との差</div><div class="tgg">` + K.map(k => {
-        const c = list.find(x => x.k === k) || {r:0}, g = (c.r - tgtOf(k) / 100) * 100;
-        return `<div class="tgc"><span class="dot" style="background:${colOf(k)}"></span><span>${esc(symOf(k))}</span>` +
-          `<span class="num">${pct(c.r)} / ${tgtOf(k)}%</span><span class="num" style="color:${Math.abs(g) < 1 ? 'var(--mute)' : g < 0 ? 'var(--warn)' : 'var(--ink)'}">${g >= 0 ? '+' : '−'}${Math.abs(g).toFixed(1)}pt</span></div>`;
-      }).join('') + `</div>` + (ts < 100 ? `<p class="note">目標の合計は ${ts}% です。残りの ${100 - ts}% はどのコインにも決めていない分です。</p>`
-        : ts > 100 ? `<p class="warn">目標の合計が ${ts}% で、100% を超えています。設定の Target Mix で見直してください。</p>` : '');
+    ? `<div class="tgn"><span>目標は決めなくても使えます</span><button class="lnk" data-go="set" data-open="g-plan">目標を決める ›</button></div>`
+    : !has ? '' : ts < 100 ? `<p class="note">目標の合計は ${ts}%。残りの ${100 - ts}% は目標を決めていない分です。</p>`
+    : ts > 100 ? `<p class="warn">目標の合計が ${ts}% で、100% を超えています。設定の Target Mix で見直してください。</p>` : '';
   renderUpx(sn);
 }
 /* 1枚あたりの値段の一覧。BTC・ETH・LINK と、枚数が入っているその他のコイン。
    行をタップするとチャート画面（v-px）に切り替わる */
+let upxAll = false;
 function renderUpx(sn) {
   const P = C.prices || {};
   const list = MAIN.map(c => ({id:c.cg, sym:c.sym, col:c.color}))
@@ -1847,15 +1928,17 @@ function renderUpx(sn) {
     .filter(c => P[c.id] && P[c.id].jpy > 0);
   pxList = list;
   const some24 = list.some(c => isFinite(P[c.id].jpy_24h_change));
+  /* 並びはチャート画面のめくる順（pxList）のまま。画面には5つまで出して、残りは「すべて見る」で開く */
   $('upxrows').innerHTML = list.length
-    ? list.map(c => {
+    ? list.filter((c, i) => upxAll || i < 5).map(c => {
         const ch = P[c.id].jpy_24h_change, has = typeof ch === 'number' && isFinite(ch);
         return `<div class="pxrow" data-px="${esc(c.id)}" role="button" tabindex="0" aria-label="${esc(c.sym)}の値動きを見る">
           <span class="dot" style="background:${c.col}"></span>
           <div class="sym">${esc(c.sym)}<span class="go" aria-hidden="true">›</span></div>
           <div class="p num">${esc(upx(P[c.id].jpy))}</div>
           <div class="ch num" style="color:${has ? (ch >= 0 ? 'var(--ok)' : 'var(--warn)') : 'var(--mute)'}">${has ? (ch >= 0 ? '+' : '−') + Math.abs(ch).toFixed(1) + '%' : '—'}</div></div>`;
-      }).join('') + (some24 ? '' : '<p class="pxnote">24時間の動きは、次に下に引いて更新したときから出ます。</p>')
+      }).join('') + (list.length > 5 ? `<div class="hmore"><button class="btn sm" data-upxall="1">${upxAll ? '5つに戻す' : 'すべて見る（' + list.length + '）'}</button></div>` : '') +
+      (some24 ? '' : '<p class="pxnote">24時間の動きは、次に下に引いて更新したときから出ます。</p>')
     : '<p class="empty">価格を取得すると出ます。</p>';
 }
 function renderPlan() {
@@ -1969,28 +2052,6 @@ function rewardsOf(get) {
   }
   return {sum, ev, from:H[0].d, to:H[H.length - 1].d, days:Math.round(dayNo(H[H.length - 1].d) - dayNo(H[0].d))};
 }
-/* 記録の最初の日からずっと目標比率を保っていたら、いまいくらか。
-   BTC・ETH・LINK は記録の枚数から1日ごとの価格を逆算して使い、その他は横ばいとみなす。
-   実績のほうには期間中の積立が入っているので、その分を引いて比べる */
-function vsTarget() {
-  const H = S.history.filter(h => h.total > 0 && h.q && h.q.btc != null).sort((a, b) => dcmp(a.d, b.d));
-  if (H.length < 5) return null;
-  const pxOf = h => ({btc:h.q.btc ? h.total * h.r.btc / h.q.btc : 0, eth:h.q.eth ? h.total * h.r.eth / h.q.eth : 0, link:h.q.link ? h.total * h.r.link / h.q.link : 0});
-  const T = catT();
-  if (!T || !(T.btc + T.eth + T.link)) return null;
-  /* 目標を決めていない分と、その他のコインの分は横ばいとみなす */
-  const den = Math.max(100, T.btc + T.eth + T.link + T.other);
-  let val = H[0].total;
-  for (let i = 1; i < H.length; i++) {
-    const p0 = pxOf(H[i - 1]), p1 = pxOf(H[i]);
-    let g = (den - T.btc - T.eth - T.link) / den;
-    ['btc', 'eth', 'link'].forEach(k => { g += T[k] / den * (p0[k] > 0 && p1[k] > 0 ? p1[k] / p0[k] : 1); });
-    val *= g;
-  }
-  const dep = S.buys.filter(b => b.d > H[0].d).reduce((s, b) => s + b.yen, 0);
-  const actual = H[H.length - 1].total - dep;
-  return {ideal:val, actual, dep, from:H[0].d, to:H[H.length - 1].d, diff:actual - val};
-}
 const openStk = new Set();   /* Stake の行の開閉。保存しない */
 let stkItems = [];
 /* ステーク中のSOL。アドレスから自動で取れていればそれを使い、手入力は使わない（二重に数えないため） */
@@ -2057,6 +2118,8 @@ function drawStk(k) {
   const xs = [], ys = []; for (let y = 0; y <= 20; y++) { xs.push(y ? y + '年' : '今'); ys.push(it.amt * Math.pow(1 + apr / 100, y)); }
   lineChart(el, [{y:ys, c:it.col || SCOL[it.k], fill:true}], {x:xs, fy:v => qty(v, it.dk), min:it.amt * .98});
 }
+const openH = new Set();   /* Trend の一覧で開いている日。保存しない */
+let hAll = false;          /* Trend の一覧を全部出しているか */
 function renderHist() {
   const all = S.history.slice().sort((a, b) => dcmp(a.d, b.d));
   document.querySelectorAll('[data-h]').forEach(b => b.classList.toggle('on', b.dataset.h === S.hmode));
@@ -2066,7 +2129,7 @@ function renderHist() {
   if (+S.hdays === -1) { const last = {}; all.forEach(h => last[h.d.slice(0, 7)] = h); H = Object.keys(last).sort().map(m => last[m]); }
   else H = +S.hdays > 0 ? all.slice(-S.hdays) : all;
   const svg = $('hsvg');
-  renderVs(); renderYearly();
+  renderYearly();
   if (!H.length) { svg.innerHTML = ''; $('hleg').innerHTML = ''; $('hlist').innerHTML = '<p class="empty">まだ記録がありません。更新すると、その日の資産額が自動で記録されます。</p>'; return; }
   const xs = H.map(h => dayLabel(h.d)), K = trendKeys(H), SH = H.map(hShare);
   /* コインごとに出す。内訳を残す前の記録は、その他をまとめた「その他」になる */
@@ -2081,10 +2144,20 @@ function renderHist() {
   } else {
     lineChart(svg, [{y:H.map(h => h.total), c:'var(--ink)', fill:true}], {x:xs, fy:man});
   }
-  $('hlist').innerHTML = H.slice().reverse().slice(0, 30).map((h, i, arr) => { const pv = arr[i + 1], df = pv ? h.total - pv.total : null; return `<div class="hrow"><span class="num">${esc(h.d.replace(/-/g, '/'))}</span><button class="num" data-hedit="${esc(h.d)}" style="text-align:right;border:0;background:none;color:var(--ink);font:inherit;cursor:pointer;padding:0">${mny(h.total)}${df != null ? ` <i style="font-style:normal;font-size:12px;color:${df >= 0 ? 'var(--ok)' : 'var(--warn)'}">${esc(sign(df))}</i>` : ''}</button>
-    <button class="del" data-del="${esc(h.d)}">削除</button>
-    <div class="stack">${(m => K.filter(k => m[k] > 0).map(k => `<span style="width:${m[k] * 100}%;background:${tCol(k)}" title="${esc(tSym(k))}"></span>`).join(''))(hShare(h))}</div>
-    <span class="q num" style="grid-column:1/4;font-size:12px;color:var(--mute);white-space:normal">${(m => K.filter(k => m[k] >= 0.0005).map(k => esc(tSym(k)) + ' ' + pct(m[k])).join('　'))(hShare(h))}</span></div>`; }).join('') + (H.length > 30 ? `<p class="note">直近30件を表示しています（この期間に${H.length}件、記録は全部で${all.length}日分）。</p>` : '');
+  /* 一覧は新しい3日分だけ。残りは「すべて見る」で開く。コインごとの割合は、行をタップしたときだけ出す */
+  const R = H.slice().reverse(), nShow = hAll ? Math.min(R.length, 60) : Math.min(R.length, 3);
+  $('hlist').innerHTML = R.slice(0, nShow).map((h, i) => {
+    const pv = R[i + 1], df = pv ? h.total - pv.total : null, op = openH.has(h.d), m = hShare(h);
+    return `<div class="hrow" data-hx="${esc(h.d)}" role="button" tabindex="0" aria-expanded="${op}">
+      <span class="num hd">${esc(h.d.replace(/-/g, '/'))}<span class="chev" aria-hidden="true">▼</span></span>
+      <button class="num hv" data-hedit="${esc(h.d)}" aria-label="${esc(h.d)} の記録を直す">${mny(h.total)}${df != null ? `<i style="color:${df >= 0 ? 'var(--ok)' : 'var(--warn)'}">${esc(sign(df))}</i>` : ''}</button>
+      <button class="del" data-del="${esc(h.d)}">削除</button>
+      <div class="dwrap${op ? ' open' : ''}"${op ? '' : ' inert'}><div class="din">
+        <div class="stack">${K.filter(k => m[k] > 0).map(k => `<span style="width:${m[k] * 100}%;background:${tCol(k)}" title="${esc(tSym(k))}"></span>`).join('')}</div>
+        <div class="hsh num">${K.filter(k => m[k] >= 0.0005).map(k => `<span><i style="background:${tCol(k)}"></i>${esc(tSym(k))} ${pct(m[k])}</span>`).join('')}</div>
+      </div></div></div>`;
+  }).join('') + (R.length > 3 ? `<div class="hmore"><button class="btn sm" data-hall="1">${hAll ? '3日分に戻す' : 'すべて見る（' + R.length + '日分）'}</button></div>` : '') +
+    (hAll && R.length > 60 ? `<p class="note">直近60日分を表示しています（この期間に${R.length}日分）。</p>` : '');
 }
 /* 価格グラフ。Trendタブを開いているときだけ取りにいき、1時間はキャッシュを使う */
 /* Unit Prices で最後に出した一覧。チャート画面の「ほかのコイン」もこれに合わせる */
@@ -2335,15 +2408,6 @@ function renderRewards() {
         : '価格が分からない日の分は、円の合計に入っていません（取れれば次に開いたときに入ります）。'}</p>` : '') +
       (rows.length ? '<div class="step"><button class="btn sm" id="rwCsv">申告用のCSV</button></div>' : '')
     : '<p class="empty">まだ計算できる記録がありません。何日か更新を続けると出ます。</p>';
-}
-function renderVs() {
-  const v = vsTarget();
-  $('vstarget').innerHTML = !v
-    ? `<p class="empty">${tgtKeys().some(k => k.indexOf('o:') < 0) ? '記録が5日分たまると出ます。' : 'BTC・ETH・LINK のどれかに目標を決めると出ます。'}</p>`
-    : `<div class="plrow"><div><div class="nm">目標どおりなら</div></div>
-        <div class="big" style="color:${v.diff >= 0 ? 'var(--ok)' : 'var(--warn)'}">${esc(sign(v.diff))}</div>
-        <div class="sub num">試算 ${mny(v.ideal)}　実際 ${mny(v.actual)}${v.dep ? '（期間中の積立 ' + mny(v.dep) + ' を引いた値）' : ''}</div>
-        <div class="sub">${esc(v.from.replace(/-/g, '/'))} 〜 ${esc(v.to.replace(/-/g, '/'))}。BTC・ETH・LINKは記録から価格を逆算し、その他と目標を決めていない分は横ばいとして毎日リバランスした場合の試算です。${v.diff >= 0 ? '実際のほうが上回っています。' : '目標どおりのほうが上回っていました。'}</div></div>`;
 }
 function renderYearly() {
   const Y = yearly();
@@ -2611,11 +2675,11 @@ function renderTop(sn) {
   else if (Object.values(status).includes('ng')) n.push(['取れなかった項目は前回の値のままです。上の赤い印をタップすると、それだけ取り直せます。', null, null]);
   /* 「あとで」で30日黙る。「もう出さない」で消える（設定の Backup で戻せる） */
   if (S.bkNag && S.history.length > 3 && Date.now() - Math.max(S.bkAt, S.bkSnooze) > 30 * 864e5) n.push(['しばらくバックアップしていません。スマホを変えたりデータを消したりすると、記録は戻せません。', 'set', 'バックアップする', 'g-data', 1]);
-  if (!standalone() && /iPhone|iPad|Android/.test(navigator.userAgent)) n.push(['共有ボタン →「ホーム画面に追加」で、アプリとして開けるようになります。', null, null]);
+  if (!standalone() && !S.a2hsOff && /iPhone|iPad|Android/.test(navigator.userAgent)) n.push(['共有ボタン →「ホーム画面に追加」で、アプリとして開けるようになります。', null, null, null, 2]);
   /* 払った額を打っている途中に描き直すと、入力が消えるので待つ */
   if ($('notice').contains(document.activeElement)) return;
   $('notice').innerHTML = wnewHtml() + n.map(([t, go, lab, open, bk]) =>
-    `<div class="notice">${esc(t)}${go ? `<div class="step"><button class="btn sm" data-go="${go}"${open ? ` data-open="${open}"` : ''}>${esc(lab)}</button>${bk ? '<button class="btn sm" data-bkx="later">あとで</button><button class="btn sm" data-bkx="off">もう出さない</button>' : ''}</div>` : ''}</div>`).join('');
+    `<div class="notice">${esc(t)}${go ? `<div class="step"><button class="btn sm dark" data-go="${go}"${open ? ` data-open="${open}"` : ''}>${esc(lab)}</button>${bk === 1 ? '<button class="btn sm" data-bkx="later">あとで</button><button class="btn sm" data-bkx="off">もう出さない</button>' : ''}</div>` : bk === 2 ? '<div class="step"><button class="btn sm" data-bkx="a2hs">閉じる</button></div>' : ''}</div>`).join('');
 }
 /* 描くのは今見ている画面だけ。ほかの画面は「描き直しが要る」印だけ付けて、開いたときに描く。
    以前はタブを押すたび・更新のたびに全画面（グラフ込み）を描き直していて、これがもたつきの元だった */
@@ -2703,7 +2767,7 @@ document.addEventListener('click', e => {
     return;
   }
   const bx = e.target.closest('[data-bkx]');
-  if (bx) { if (bx.dataset.bkx === 'off') S.bkNag = false; else S.bkSnooze = Date.now(); save(); renderTop(window._sn || snapshot()); renderSet(); return; }
+  if (bx) { const a = bx.dataset.bkx; if (a === 'a2hs') S.a2hsOff = true; else if (a === 'off') S.bkNag = false; else S.bkSnooze = Date.now(); save(); renderTop(window._sn || snapshot()); renderSet(); return; }
   const bc = e.target.closest('[data-bcur]');
   if (bc) { bf.cur = bc.dataset.bcur; renderBuyForm(); return; }
   const bfe = e.target.closest('[data-bfee]');
@@ -2722,6 +2786,16 @@ document.addEventListener('click', e => {
     if (d.dataset.armed && Date.now() - d.dataset.armed > 400) { S.history = S.history.filter(h => h.d !== d.dataset.del); save(); renderHist(); }
     else if (!d.dataset.armed) { d.dataset.armed = Date.now(); d.textContent = 'もう一度押すと削除'; setTimeout(() => { if (d.isConnected) { delete d.dataset.armed; d.textContent = '削除'; } }, 3000); }
   }
+  if (e.target.closest('[data-upxall]')) { upxAll = !upxAll; renderUpx(window._sn || snapshot()); return; }
+  if (e.target.closest('[data-hall]')) { hAll = !hAll; renderHist(); return; }
+  const hx = e.target.closest('[data-hx]');
+  if (hx && !e.target.closest('button') && !e.target.closest('.dwrap')) {
+    const d = hx.dataset.hx, op = !openH.has(d);
+    if (op) openH.add(d); else openH.delete(d);
+    hx.setAttribute('aria-expanded', op);
+    const w = hx.querySelector('.dwrap'); w.classList.toggle('open', op); w.inert = !op;
+    return;
+  }
   const he = e.target.closest('[data-hedit]');
   if (he) {
     const h = S.history.find(x => x.d === he.dataset.hedit);
@@ -2733,14 +2807,9 @@ document.addEventListener('click', e => {
     else if (!db.dataset.armed) { db.dataset.armed = Date.now(); db.textContent = 'もう一度で取消'; setTimeout(() => { if (db.isConnected) { delete db.dataset.armed; db.textContent = '取り消す'; } }, 3000); }
   }
   if (e.target.closest('.det input')) return;
-  /* 輪のタップ：そのコインをまん中に。まん中のタップ：割合の大きい順に次のコインへ */
+  /* 輪のタップ：そのコインをまん中に出す */
   const rg = e.target.closest('[data-ring]');
   if (rg && window._sn) { ringSel = rg.getAttribute('data-ring'); ringPick = true; renderRing(window._sn); return; }
-  if (e.target.closest('[data-ringnext]') && window._sn) {
-    const L = coinList(window._sn).filter(x => x.v > 0).sort((a, b) => b.v - a.v);
-    if (L.length) { const i = L.findIndex(x => x.k === ringSel); ringSel = L[(i + 1) % L.length].k; ringPick = true; renderRing(window._sn); }
-    return;
-  }
   const rw = e.target.closest('[data-row]');
   /* 開閉は描き直さずに印を付け替えるだけ。高さの動きが途切れないように */
   if (rw) {
@@ -2780,7 +2849,7 @@ document.addEventListener('click', e => {
 
 });
 document.addEventListener('keydown', e => {
-  const rw = e.target.closest && e.target.closest('[data-row],[data-px],[data-sk],[data-bedit]');
+  const rw = e.target.closest && e.target.closest('[data-row],[data-px],[data-sk],[data-bedit],[data-hx]');
   if (rw && rw === e.target && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); rw.click(); }
   /* チャート画面では矢印でもコインを変えられる（PCと支援技術のため） */
   if (S.view === 'px' && !/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName || '')) {
@@ -3111,7 +3180,7 @@ function applyTheme() {
   const dark = S.theme === 'dark' || (S.theme === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   const m = document.querySelector('meta[name="theme-color"]');
-  if (m) m.content = dark ? '#0b0c0f' : '#fcfcfd';
+  if (m) m.content = dark ? '#08090b' : '#f3f3f0';
   $('theme').setAttribute('aria-label', dark ? 'ライトに切り替え' : 'ダークに切り替え');
   return dark;
 }
