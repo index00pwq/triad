@@ -241,7 +241,6 @@ html.pxscrub .pxtip{opacity:0}
 .pxmine .mrow{display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:baseline;padding:5px 0}
 .pxmine .mk{font-size:12px;color:var(--mute)}
 .pxmine .mv{text-align:right;font-variant-numeric:tabular-nums}
-.pxmine .gl{display:inline-block;width:12px;vertical-align:3px;margin-right:5px;border-top:1px dashed var(--mute)}
 </style>
 
 <section class="view" id="v-px">
@@ -529,7 +528,7 @@ textarea{min-height:96px;font-size:13px}
     </div>
   </details>
   <details class="grp" id="g-plan">
-    <summary><div><div class="gt">Strategy</div><div class="gh">目標の比率と、買ったときの元本</div></div><span class="gc" aria-hidden="true"></span></summary>
+    <summary><div><div class="gt">Strategy</div><div class="gh">コインごとの目標の比率</div></div><span class="gc" aria-hidden="true"></span></summary>
     <div class="gin">
       <section class="sub">
 
@@ -538,19 +537,6 @@ textarea{min-height:96px;font-size:13px}
       <div id="tgts"></div>
       <div class="sum" id="tSum"></div>
       <div class="step"><button class="btn sm" id="tClear">目標をすべて外す</button></div>
-      </section>
-      <section class="sub">
-
-      <h3>Cost Basis</h3>
-      <p class="lead">「買った」で記録を付け始める前から持っていた分の、合計いくら払って何枚になったかを入れてください。ここを入れると、チャート画面の平均取得単価と損益が正しくなります。分からなければ空のままで構いません。</p>
-      <div class="grid2">
-        <div class="field"><label for="ocBtcY">BTC 元本（円）</label><input id="ocBtcY" inputmode="numeric"></div>
-        <div class="field"><label for="ocBtcQ">BTC 枚数</label><input id="ocBtcQ" inputmode="decimal"></div>
-        <div class="field"><label for="ocEthY">ETH 元本（円）</label><input id="ocEthY" inputmode="numeric"></div>
-        <div class="field"><label for="ocEthQ">ETH 枚数</label><input id="ocEthQ" inputmode="decimal"></div>
-        <div class="field"><label for="ocLinkY">LINK 元本（円）</label><input id="ocLinkY" inputmode="numeric"></div>
-        <div class="field"><label for="ocLinkQ">LINK 枚数</label><input id="ocLinkQ" inputmode="decimal"></div>
-      </div>
       </section>
     </div>
   </details>
@@ -1372,7 +1358,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-13d';
+const BUILD = '2026-12-13e';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1524,34 +1510,8 @@ function snapshot() {
   return {q, v, r, total, usdTotal, others,
     px:{btc:px('bitcoin'), eth:px('ethereum'), link:px('chainlink'), sol:px('solana'), trx:px('tron')}};
 }
-/* 投資元本（Cost Basis + 買った記録）。
-   記録していない昔の買い物は入らないので、設定の openCost で足してもらう */
-function costOf(k) {
-  const oc = S.openCost[k] || {yen:0, q:0};
-  const b = S.buys.filter(x => x.k === k);
-  return {yen:num(oc.yen) + b.reduce((s, x) => s + x.yen, 0), q:num(oc.q) + b.reduce((s, x) => s + x.q, 0)};
-}
-/* 元本と今の枚数から、平均取得単価と損益を出す。枚数はウォレット（＋手入力）の実際の枚数。
-   買った記録の枚数（rq）は押したときの価格での目安なので、平均には使わず、ずれの見当にだけ使う。
-   gap：'more' ウォレットが記録より1割以上多い（記録前から持っていた分の元本が入っていない）／
-        'less' 1割以上少ない（まだウォレットに移していない分がある）／'none' 元本の記録がない */
-function costView(k, sn) {
-  const c = coinInfo(k, sn) || {q:0, v:0}, ci = costOf(k), q = c.q, now = c.v;
-  const r = ci.q > 0 ? q / ci.q : 0;
-  const gap = ci.yen <= 0 ? (q > 0 ? 'none' : '') : ci.q <= 0 ? '' : r > 1.1 ? 'more' : r < 0.9 ? 'less' : '';
-  /* まだ大半を取引所に置いているとき（less）は、元本÷少ない枚数で平均が跳ね上がるだけなので出さない */
-  return {yen:ci.yen, rq:ci.q, q, now, avg:ci.yen > 0 && q > 0 && gap !== 'less' ? ci.yen / q : 0,
-    pl:now - ci.yen, plr:ci.yen > 0 ? (now - ci.yen) / ci.yen : 0, gap};
-}
-/* 以前の「手入力の枚数にも足す」（既定でオン）で足した枚数が、手入力に残っていそうか。
-   ウォレットから取れているのに、手入力が「買った」で記録した枚数の合計以下なら、そこから来たものとみなす */
-function dupManual(k) {
-  const m = num(S.manual[k]), bq = S.buys.filter(b => b.k === k).reduce((s, b) => s + b.q, 0);
-  const wal = k === 'btc' ? C.bal.btc : k === 'eth' ? C.bal.eth + ethStaked() : linkWal();
-  return m > 0 && bq > 0 && wal > 0 && m <= bq * 1.02 ? m : 0;
-}
 /* ---------- 買った記録（Add Buy） ----------
-   取引所の約定内容をそのまま入れてもらう。払った額（約定金額＋取引手数料）が元本、
+   取引所の約定内容をそのまま入れてもらう。払った額＝約定金額＋取引手数料（円にして yen に持つ）、
    買った枚数から枚数で引かれた手数料と送金手数料を引いたものが、ウォレットに届く枚数。
    S.buys の1件：{d, k, yen:元本（円）, q:届く枚数, gq:買った枚数, px:1枚の価格, cur:'usd'|'jpy', fee, feeIn:'cur'|'coin', send:送金手数料（枚数）, fx:1ドルの円, w?}
    以前の記録（「この内容で買った」やお知らせから付けたもの）は {d, k, yen, q} だけで、q は目安 */
@@ -1566,10 +1526,9 @@ function bPreview() {
   const r = bCalc(), sym = r.k ? symOf(r.k) : '';
   if (!(r.q > 0) || !(r.px > 0)) { $('bPrev').innerHTML = ''; return; }
   $('bPrev').innerHTML =
-    `<div class="big"><span>払った額（元本）</span><b>${r.fx > 0 ? mny(r.yen) : '—'}</b></div>` +
+    `<div class="big"><span>払った額</span><b>${r.fx > 0 ? mny(r.yen) : '—'}</b></div>` +
     (bf.cur === 'usd' && !S.hide ? `<div><span>ドルでは</span><b>${'$' + r.paid.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2})}</b></div>` : '') +
-    `<div><span>ウォレットに届く枚数</span><b>${r.net > 0 ? esc(qty(r.net, 8)) + ' ' + esc(sym) : '—'}</b></div>` +
-    `<div><span>取得単価（手数料込み）</span><b>${r.net > 0 && r.fx > 0 ? mny(r.yen / r.net) : '—'}</b></div>`;
+    `<div><span>ウォレットに届く枚数</span><b>${r.net > 0 ? esc(qty(r.net, 8)) + ' ' + esc(sym) : '—'}</b></div>`;
 }
 /* 選べるコイン：BTC・ETH・LINK と、その他のコイン全部 */
 function renderBuyForm() {
@@ -2189,31 +2148,19 @@ let pBusy = '';
 let pxCrossOff = null;   /* 十字線の後始末。下のブロックが入れる */
 const pxFail = {};       /* 取れなかった組み合わせと、その時刻。すぐには再試行しない */
 /* いま見ているコインを自分がどれだけ持っているか。持っていなければ null。
-   損益の出し方は Cost & P/L と同じ（評価額 − 元本） */
+   平均取得単価と損益は出さない（ユーザーが別で管理しているため。2026-12-13 に外した） */
 function pxPos(sn) {
   const c = MAIN.find(x => x.cg === S.pcoin);
-  if (c) {
-    const q = sn.q[c.k]; if (!(q > 0)) return null;
-    const cv = costView(c.k, sn);
-    return {sym:c.sym, q, v:cv.now, avg:cv.avg, pl:cv.yen > 0 ? cv.pl : null, plr:cv.plr, gap:cv.gap === 'none' ? '' : cv.gap};
-  }
+  if (c) { const q = sn.q[c.k]; return q > 0 ? {sym:c.sym, q, v:sn.v[c.k]} : null; }
   const o = (sn.others || []).find(x => x.id === S.pcoin);
-  if (!o || !(o.q > 0)) return null;
-  return {sym:o.sym, q:o.q, v:o.v, avg:0, pl:null, gap:''};
+  return o && o.q > 0 ? {sym:o.sym, q:o.q, v:o.v} : null;
 }
-function renderPxMine(m, guided) {
+function renderPxMine(m) {
   const box = $('pxMine');
   if (!m) { box.hidden = true; box.innerHTML = ''; return; }
   box.hidden = false;
   const row = (k, v) => `<div class="mrow"><div class="mk">${k}</div><div class="mv num">${v}</div></div>`;
-  const col = v => v >= 0 ? 'var(--ok)' : 'var(--warn)';
-  let out = '<h3>My Position</h3>' + row('保有', esc(qty(m.q, 6)) + ' ' + esc(m.sym)) + row('評価額', mny(m.v));
-  if (m.avg > 0) out += row((guided ? '<i class="gl"></i>' : '') + '平均取得単価', mny(m.avg) + ' ／ ' + esc(m.sym));
-  if (m.pl != null) out += row('損益',
-    `<b style="font-weight:500;color:${col(m.pl)}">${esc(sign(m.pl))}　${m.pl >= 0 ? '+' : '−'}${(Math.abs(m.plr) * 100).toFixed(1)}%</b>`);
-  if (m.gap === 'more') out += '<p class="note">ウォレットの枚数が「買った」の記録より多いので、記録前から持っていた分の元本が入っていないかもしれません。損益は目安です（設定の Cost Basis で直せます）。</p>';
-  else if (m.gap === 'less') out += '<p class="note">ウォレットの枚数が「買った」の記録より少なめです。取引所に残っている分は数えていません。</p>';
-  box.innerHTML = out;
+  box.innerHTML = '<h3>My Position</h3>' + row('保有', esc(qty(m.q, 6)) + ' ' + esc(m.sym)) + row('評価額', mny(m.v));
 }
 let pxDir = '';       /* 次に描くときの入り方。'in-r' 右から / 'in-l' 左から / 'in' その場で */
 let pxDrawn = '';     /* いまチャートに描いてある「コイン/期間」。変わったときだけ入りの動きを付ける */
@@ -2259,7 +2206,6 @@ function renderPrice() {
   /* CoinGecko が休み中でも、Coinbase にあるコインは予備から取れるので待たない */
   const busyCg = Date.now() < cgHold && !CB[S.pcoin];
   const waiting = (pxFail[key] && Date.now() - pxFail[key] < 6e4) || busyCg;
-  let guided = false;
   if (hit) {
     /* 右端に今の価格を足す。チャートの最後と上の大きな数字がずれないように */
     const lt = C.t.prices || 0, last = hit.p[hit.p.length - 1];
@@ -2270,11 +2216,8 @@ function renderPrice() {
     const lab = S.pdays <= 1
       ? t => { const d = new Date(t); return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
       : t => { const d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate(); };
-    /* 自分の平均取得単価の線。グラフの範囲に入っているときだけ引く。
-       金額を伏せているときは、線の位置から読めてしまうので引かない */
     const ys = p.map(x => x.v), hiV = Math.max(...ys), loV = Math.min(...ys);
-    guided = !!(mine && mine.avg > 0 && !S.hide && mine.avg >= loV && mine.avg <= hiV);
-    lineChart(svg, [{y:ys, c:'var(--ink)', fill:true}], {x:p.map(x => lab(x.t)), t:p.map(x => x.t), guides:guided ? [{v:mine.avg, c:'var(--mute)'}] : [], fy:v => v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : Math.round(v).toLocaleString('ja-JP')});
+    lineChart(svg, [{y:ys, c:'var(--ink)', fill:true}], {x:p.map(x => lab(x.t)), t:p.map(x => x.t), fy:v => v >= 1e6 ? (v / 1e4).toFixed(0) + '万' : v >= 1e4 ? (v / 1e4).toFixed(1) + '万' : Math.round(v).toLocaleString('ja-JP')});
     $('pxHl').innerHTML = `<span>高値 ${esc(upx(hiV))}</span><span>安値 ${esc(upx(loV))}</span>`;
     fig.classList.remove('load');
     if (pxDrawn !== key) { kick([svg], dir || 'in'); pxDrawn = key; }
@@ -2292,7 +2235,7 @@ function renderPrice() {
       : busyCg ? 'CoinGecko が混み合っています。少し待ってから自動で取りにいきます。'
       : '読み込めませんでした。しばらくしてから、期間をもう一度選ぶと取りにいきます。';
   }
-  renderPxMine(mine, guided);
+  renderPxMine(mine);
   /* 無いときは取りにいく。あっても古くなっていれば（自分で更新したときも）、出したまま裏で取り直す。
      失敗したとき・混み合っているときは少し間を置く（置かないと、ずっと取りにいき続けてしまう） */
   if (S.view !== 'px') return;
@@ -2444,8 +2387,6 @@ function renderSet() {
   document.querySelectorAll('[data-sort]').forEach(b => b.classList.toggle('on', b.dataset.sort === S.sort));
   document.querySelectorAll('[data-iv]').forEach(b => b.classList.toggle('on', +b.dataset.iv === +S.interval));
   set('mBtc', S.manual.btc); set('mEth', S.manual.eth); set('mLink', S.manual.link);
-  MAIN.forEach(c => { const n = c.k[0].toUpperCase() + c.k.slice(1);
-    set('oc' + n + 'Y', S.openCost[c.k].yen || ''); set('oc' + n + 'Q', S.openCost[c.k].q || ''); });
   $('bkNag').checked = S.bkNag;
   $('bkAt').textContent = S.bkAt ? '最後のバックアップ：' + fmtTime(S.bkAt) + '（' + ago(S.bkAt) + '）' : 'まだ一度もバックアップしていません。';
   /* 目標：コインごとに % を入れる。空なら目標なし */
@@ -2457,7 +2398,7 @@ function renderSet() {
       `<span class="num" style="font-size:12px;color:var(--mute);min-width:5.2em;text-align:right">今 ${snT && snT.total ? pct(r) : '—'}</span></div>`;
   }).join('');
   const ts = tgtSum();
-  $('tSum').innerHTML = !ts ? '<span style="color:var(--mute)">目標なし（記録・損益・割合の表示はそのまま使えます）</span>'
+  $('tSum').innerHTML = !ts ? '<span style="color:var(--mute)">目標なし（記録・割合の表示はそのまま使えます）</span>'
     : ts === 100 ? '<span style="color:var(--ok)">合計 100%</span>'
     : ts < 100 ? `<span style="color:var(--mute)">合計 ${ts}%（残り ${100 - ts}% は目標を決めていない分。そのままで構いません）</span>`
     : `<span style="color:var(--warn)">合計 ${ts}%（100% を超えています）</span>`;
@@ -3039,9 +2980,6 @@ bind('mEth', v => S.manual.eth = Math.max(0, num(v)));
 bind('mLink', v => S.manual.link = Math.max(0, num(v)));
 /* 目標比率は 0〜100 の整数だけ */
 $('tClear').addEventListener('click', () => { if (!confirm('目標をすべて外します（記録はそのままです）。よろしいですか？')) return; S.tgt = {}; save(); render(); renderSet(); });
-MAIN.forEach(c => { const n = c.k[0].toUpperCase() + c.k.slice(1);
-  bind('oc' + n + 'Y', v => S.openCost[c.k].yen = Math.max(0, num(v)));
-  bind('oc' + n + 'Q', v => S.openCost[c.k].q = Math.max(0, num(v))); });
 $('hSave').addEventListener('click', () => {
   const d = $('hDate').value, t = Math.round(num($('hTotal').value)), er = $('hErr');
   er.style.color = '';
