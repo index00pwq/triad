@@ -590,8 +590,8 @@ textarea{min-height:96px;font-size:13px}
       <input type="file" id="fileIn" style="position:absolute;left:-9999px;width:1px;height:1px">
       <p class="note" id="bkAt"></p>
       <div class="field" style="margin-top:14px">
-        <div class="step"><button class="btn sm" id="rbBtn">過去30日の記録を作り直す</button></div>
-        <p class="note" id="rbMsg">記録が消えてしまったとき用です。先にアドレスと手入力の枚数を全部入れてから押してください。記録のない日だけを、その日の終わりの価格と「いまの枚数」で計算して埋めます。途中で買った分は分からないので目安です。</p>
+        <div class="step"><button class="btn sm" id="rbBtn">過去6か月の記録を作り直す</button></div>
+        <p class="note" id="rbMsg">記録が消えてしまったとき用です。先にアドレスと手入力の枚数を全部入れてから押してください。記録のない日だけを、その日の終わりの価格と「いまの枚数」で計算して埋めます。昔の枚数は分からないので、どの日も「いまの枚数を持っていたら」の金額です。</p>
       </div>
       <label class="chk"><input type="checkbox" id="bkNag"><span>30日バックアップしていないとき、Assets で知らせる</span></label>
       <details style="margin-top:14px">
@@ -1784,7 +1784,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-26c';
+const BUILD = '2026-12-26d';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -2086,6 +2086,8 @@ function recordToday(sn) {
    枚数は過去の分を取れないので、その日の最後の記録のもの。開かなかった日は、その前の記録の枚数で埋める（30日前まで）。
    S.closed は締め終わった日。それより前には触らないので、自分で消した日は戻ってこない */
 const HOUR = 3600e3, CLOSE_MAX = 30;
+/* 記録を作り直すときの始まり。6か月前の同じ日 */
+const backFrom = () => { const d = new Date(); return dayKey(new Date(d.getFullYear(), d.getMonth() - 6, d.getDate(), 12)); };
 const midOf = d => { const [y, m, n] = d.split('-').map(Number); return +new Date(y, m - 1, n + 1); };
 /* 1時間足 [[始まり, 始値, 終値], …] から、時刻 t の価格。t に始まる足の始値、無ければ直前3時間以内の終値 */
 function barAt(rows, t) {
@@ -2093,7 +2095,9 @@ function barAt(rows, t) {
   for (const r of rows) { if (r[0] === t && r[1] > 0) return r[1]; if (r[0] < t && t - r[0] <= 3 * HOUR && r[2] > 0 && (!b || r[0] > b[0])) b = r; }
   return b ? b[2] : 0;
 }
-/* ts の各時刻のドル価格。Coinbase → Gate.io → Bitget。全部の時刻がそろった取得先だけ使う */
+/* ts の各時刻のドル価格。Coinbase → Gate.io → Bitget の順に、抜けている時刻を埋めていく（取れなかった時刻は 0）。
+   長い期間は、1回で多く取れる Gate.io を先にする（Coinbase は1回300本まで）。
+   同じ記号の別のコインを拾っていないかは、いちばん新しい時刻の値だけで見る（昔の値は5倍以上違うこともある） */
 async function usdAt(id, ts, fx) {
   const a = Math.min(...ts) - 3 * HOUR, b = Math.min(Date.now(), Math.max(...ts) + HOUR), t = exSym(id);
   const parts = async (span, f) => { let out = []; for (let x = a; x < b; x += span) out = out.concat(await f(x, Math.min(b, x + span))); return out; };
@@ -2103,22 +2107,43 @@ async function usdAt(id, ts, fx) {
   if (t) {
     tries.push(() => parts(900 * HOUR, async (x, y) => (await getJSON('https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=' + t + '_USDT&interval=1h&from=' +
       Math.floor(x / 1000) + '&to=' + Math.floor(y / 1000))).map(c => [c[0] * 1000, num(c[5]), num(c[2])])));
-    tries.push(() => parts(190 * HOUR, async (x, y) => ((await getJSON('https://api.bitget.com/api/v2/spot/market/candles?symbol=' + t + 'USDT&granularity=1h&startTime=' +
-      Math.floor(x) + '&endTime=' + Math.floor(y) + '&limit=300')).data || []).map(c => [num(c[0]), num(c[1]), num(c[4])])));
+    /* Bitget の candles は最近の分だけ。20日より前は history-candles（1回200本まで） */
+    tries.push(() => parts(190 * HOUR, async (x, y) => ((await getJSON('https://api.bitget.com/api/v2/spot/market/' + (Date.now() - x > 20 * 864e5 ? 'history-' : '') + 'candles?symbol=' + t + 'USDT&granularity=1h&startTime=' +
+      Math.floor(x) + '&endTime=' + Math.floor(y) + '&limit=200')).data || []).map(c => [num(c[0]), num(c[1]), num(c[4])])));
   }
+  if (b - a > 40 * 864e5 && CB[id] && t) tries.push(tries.shift());
+  const out = ts.map(() => 0);
   for (const f of tries) {
-    try { const rows = await f(), v = ts.map(x => barAt(rows, x)); if (v.every((p, i) => p > 0 && pxSane(id, p * fx[i]))) return v; } catch (e) {}
+    try {
+      const rows = await f(), v = ts.map(x => barAt(rows, x)), n = v.reduce((m, p, i) => p > 0 && (m < 0 || ts[i] > ts[m]) ? i : m, -1);
+      if (n >= 0 && pxSane(id, v[n] * fx[n])) v.forEach((p, i) => { if (!out[i]) out[i] = p; });
+    } catch (e) {}
+    if (out.every(p => p > 0)) break;
   }
-  return null;
+  return out;
 }
-/* ts の各時刻の円価格（CoinGecko。いちばん近い点）。休み中なら明けるのを待つ */
+/* ts の各時刻の円価格（CoinGecko。前後の点の間をならす。取れない時刻は 0）。休み中なら明けるのを待つ。
+   90日より長く頼むと1日1点になるので、直近90日は1時間ごとの方を別に取って重ねる */
 async function cgAt(id, ts) {
-  if (Date.now() < cgHold) await wait(cgHold - Date.now() + 500);
+  const get = async days => {
+    const u = 'https://api.coingecko.com/api/v3/coins/' + encodeURIComponent(id) + '/market_chart?vs_currency=jpy&days=' + days;
+    const rest = async () => { if (Date.now() < cgHold) await wait(cgHold - Date.now() + 500); };
+    let j;
+    await rest();
+    /* 回数制限で断られたら（cgHold が立つ）、明けるのを待って1回だけやり直す */
+    try { j = await cg(u); } catch (e) { if (!(Date.now() < cgHold)) throw e; await rest(); j = await cg(u); }
+    return ((j && j.prices) || []).filter(p => p[1] > 0);
+  };
   const old = Date.now() - Math.min(...ts), days = old < 23 * HOUR ? 1 : Math.ceil(old / 864e5) + 1;
-  const j = await cg('https://api.coingecko.com/api/v3/coins/' + encodeURIComponent(id) + '/market_chart?vs_currency=jpy&days=' + days);
-  const v = ts.map(t => { let b = null; ((j && j.prices) || []).forEach(p => { if (p[1] > 0 && (!b || Math.abs(p[0] - t) < Math.abs(b[0] - t))) b = p; }); return b && Math.abs(b[0] - t) <= 2 * HOUR ? b[1] : 0; });
-  if (!v.every(p => p > 0)) throw new Error('no data');
-  return v;
+  let pts = await get(days);
+  if (days > 90 && ts.some(t => Date.now() - t < 89 * 864e5)) { const near = await get(90); if (near.length) pts = pts.filter(p => p[0] < near[0][0]).concat(near); }
+  return ts.map(t => {
+    let a = null, b = null;
+    pts.forEach(p => { if (p[0] <= t && (!a || p[0] > a[0])) a = p; if (p[0] >= t && (!b || p[0] < b[0])) b = p; });
+    if (a && b && b[0] - a[0] <= 50 * HOUR) return b[0] === a[0] ? a[1] : a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0]);
+    const n = a && (!b || t - a[0] < b[0] - t) ? a : b;
+    return n && Math.abs(n[0] - t) <= 2 * HOUR ? n[1] : 0;
+  });
 }
 /* 記録1件の中のコイン [{k, id, q, sh:割合}]。記録したときに値段の無かったコインは数えない */
 const recCoins = h => MAIN.map(c => ({k:c.k, id:c.cg, q:+h.q[c.k] || 0, sh:+h.r[c.k] || 0}))
@@ -2135,11 +2160,11 @@ function closeTodo() {
     const base = H.filter(h => h.d <= d).slice(-1)[0], own = S.history.find(h => h.d === d);
     if (base && (!own || own === base)) out.push({d, base, own:!!own});
   }
-  /* 「過去30日の記録を作り直す」（S.back から）。記録のない日だけを、いちばん新しい記録の枚数（＝作り直したときの枚数）で埋める。
+  /* 「過去6か月の記録を作り直す」（S.back から）。記録のない日だけを、いちばん新しい記録の枚数（＝作り直したときの枚数）で埋める。
      前に作り直した日（est）は、アドレスを足したあとなどにもう一度計算できるようにする */
   if (S.back) {
     const have = new Set(out.map(x => x.d));
-    for (let e = S.back < min ? min : S.back; e <= y; e = shiftDay(e, 1)) {
+    for (let e = S.back < backFrom() ? backFrom() : S.back; e <= y; e = shiftDay(e, 1)) {
       const own = S.history.find(h => h.d === e);
       if (!have.has(e) && (!own || own.est)) out.push({d:e, base:H[H.length - 1], own:false, est:true});
     }
@@ -2160,14 +2185,24 @@ async function closeDays() {
   try {
     T.at = Date.now(); T.n++; C.close = T; saveC();
     const ts = L.map(x => midOf(x.d)), ids = [...new Set(L.flatMap(x => recCoins(x.base).map(c => c.id)))], P = {};
-    /* その時点の為替。USDT の円価格で見る。取れなければ、2回目からは今の為替で代える */
+    /* その時点の為替。USDT の円価格で見る。取れなければ、2回目からは今の為替で代える。
+       6か月分を作り直すときは、昔の日ほど今の為替とずれるので、4回目までは待つ */
     let fx;
-    try { fx = await cgAt('tether', ts); } catch (e) { if (T.n < 2) throw e; const f = await usdJpy(); fx = ts.map(() => f); }
-    await Promise.all(ids.map(async id => { const v = await usdAt(id, ts, fx); if (v) P[id] = v.map((p, i) => p * fx[i]); }));
-    for (const id of ids.filter(x => !P[x])) { try { P[id] = await cgAt(id, ts); } catch (e) {} await wait(700); }
-    /* 取れないコインが残ったら少しあとでやり直す。3回目からは、そのコインだけ最後に更新したときの値段のままにする */
-    const miss = ids.filter(id => !P[id]);
-    if (miss.length && (T.n < 3 || miss.length === ids.length)) throw new Error('close ' + miss.join(','));
+    try { fx = await cgAt('tether', ts); if (!fx.every(p => p > 0)) throw new Error('fx'); } catch (e) { if (T.n < (S.back ? 4 : 2)) throw e; const f = await usdJpy(); fx = ts.map(() => f); }
+    /* 長い期間を全部のコインで同時に頼むと断られるので、3つずつ */
+    const q = ids.slice(), work = async () => { while (q.length) { const id = q.shift(); P[id] = (await usdAt(id, ts, fx)).map((p, i) => p * fx[i]); } };
+    await Promise.all(Array.from({length:ts.length > 40 ? 3 : ids.length}, work));
+    const hole = id => P[id].some(p => !(p > 0));
+    for (const id of ids.filter(hole)) { try { const v = await cgAt(id, ts); P[id] = P[id].map((p, i) => p || v[i]); } catch (e) {} await wait(700); }
+    /* 取れない所が残ったら少しあとでやり直す。3回目からは、まったく取れないコインは最後に更新したときの値段のまま、
+       一部の日だけ抜けているコインは、いちばん近い日の値段で埋める */
+    const miss = ids.filter(hole), none = ids.filter(id => !P[id].some(p => p > 0));
+    if (miss.length && (T.n < 3 || none.length === ids.length)) throw new Error('close ' + miss.join(','));
+    none.forEach(id => delete P[id]);
+    miss.filter(id => P[id]).forEach(id => {
+      const v = P[id];
+      P[id] = v.map((p, i) => p || v[v.reduce((m, q, k) => q > 0 && (m < 0 || Math.abs(ts[k] - ts[i]) < Math.abs(ts[m] - ts[i])) ? k : m, -1)]);
+    });
     /* 取っている間に記録やバックアップが変わっていることがあるので、もう一度見直してから書く */
     const at = new Map(L.map((x, i) => [x.d, i])), now = closeTodo();
     if (now.some(x => !at.has(x.d) || recCoins(x.base).some(c => !ids.includes(c.id)))) return;
@@ -3746,8 +3781,8 @@ $('rbBtn').addEventListener('click', async () => {
   await refresh();
   if (!S.history.some(h => h.d === dayKey() && h.oq && h.total > 0)) { $('rbMsg').textContent = '先に、アドレスか手入力の枚数を入れてください。'; return; }
   if (Object.keys(status).some(k => k !== '年率' && status[k] === 'ng')) { $('rbMsg').textContent = '取れなかった項目があります。このまま作ると金額が足りなくなるので、少し待ってからもう一度押してください。'; return; }
-  S.back = shiftDay(dayKey(), -CLOSE_MAX); delete C.close; save();
-  $('rbMsg').textContent = '過去の価格を取っています…（1分ほどかかることがあります）';
+  S.back = backFrom(); delete C.close; save();
+  $('rbMsg').textContent = '過去の価格を取っています…（混んでいると1〜2分かかります。開いたままお待ちください）';
   closeDays();
 });
 $('impBtn').addEventListener('click', () => {
