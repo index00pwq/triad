@@ -423,7 +423,7 @@ html.pxscrub .pxtip{opacity:0}
 <section class="view" id="v-hist">
   <div class="card">
     <h2>Trend</h2>
-    <p class="lead">更新するたびに、その日の資産額と比率を自動で記録します。点線は目標です。</p>
+    <p class="lead">更新するたびに、その日の資産額と比率を自動で記録します。日付が変わると、午前0時の価格で計算し直して、その日の最後の値にします。点線は目標です。</p>
     <div class="seg" role="tablist"><button data-h="pct">Share</button><button data-h="val">Value</button><button data-h="stack">Stack</button></div>
     <div class="seg" role="tablist"><button data-hd="30">30D</button><button data-hd="90">90D</button><button data-hd="0">All</button><button data-hd="-1">月末</button></div>
     <div class="hfig"><svg id="hsvg" role="img" aria-label="推移グラフ"></svg></div>
@@ -850,6 +850,8 @@ input[type=date]::-webkit-calendar-picker-indicator{opacity:.55}
 .hrow .del{min-height:32px;font-size:12px}
 .hrow .stack{height:6px;margin-top:10px}
 .hsh{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:8px;padding-bottom:4px;font-size:12px;color:var(--mute);white-space:normal}
+.hat{margin-top:8px;font-size:11px;line-height:1.6;color:var(--faint);white-space:normal}
+.hat:empty{display:none}
 .hsh i{display:inline-block;width:6px;height:6px;border-radius:50%;margin-right:5px;vertical-align:1px}
 .hlist .hrow:first-child{border-top:0}
 .hrow:active>.hd{opacity:.55}
@@ -1163,7 +1165,7 @@ const STAKE_KEYS = ['eth', 'link', 'sol', 'trx'];
 const HKEEP = 800;
 
 /* 初期値に実データを入れないこと。アドレスと枚数はこのスマホのlocalStorageにだけ入る */
-const DEF = {ethAddr:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
+const DEF = {ethAddr:'', closed:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
   stakedEth:0, stakedSol:0, manual:{btc:0, eth:0, link:0},
   others:OTHER_DEF, gone:[], tgt:{}, monthly:10000,
   aprOverride:{eth:null, link:null, sol:null, trx:null},
@@ -1283,6 +1285,7 @@ function migrate() {
   S.haptic = S.haptic !== false;
   S.hide = S.hide === true;
   if (S.cur !== 'usd') S.cur = 'jpy';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(S.closed)) S.closed = '';
   if (S.sort !== 'fixed') S.sort = 'value';
   if (![0, 5, 10, 30, 60].includes(+S.interval)) S.interval = 10;
   /* 買った記録。その他のコインは 'o:<id>'。約定の内容（gq・px・手数料・為替）と、届くのを待つ印 w も残す
@@ -1776,7 +1779,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-14e';
+const BUILD = '2026-12-26a';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -1843,6 +1846,7 @@ function runJobs(keys, byUser) {
     await handFree();
     render();
     if (byUser) buzz(ng() ? 2 : 1);
+    closeDays();
   })().finally(() => { busy = null; });
   return busy.then(() => { if (addrSig() !== sig0) return runJobs(Object.keys(JOBS), false); });
 }
@@ -2058,6 +2062,8 @@ function recordToday(sn) {
     r:{btc:+sn.r.btc.toFixed(4), eth:+sn.r.eth.toFixed(4), link:+sn.r.link.toFixed(4), other:+sn.r.other.toFixed(4)},
     q:{btc:sn.q.btc, eth:sn.q.eth, link:sn.q.link}, sl:C.bal.stlink || 0,
     c:shareC(sn),
+    /* その他のコインの枚数。日付が変わったあと、午前0時の価格で計算し直すのに使う（済んだら消す） */
+    oq:Object.fromEntries(sn.others.filter(o => o.q > 0).map(o => [o.id, o.q])),
     sq:{eth:ethStaked(), sol:solStaked(), trx:(C.bal.staked && C.bal.staked.TRX) || 0},
     /* その日の価格。ステーキング報酬を受け取った日の時価で円にするのに使う */
     px:{eth:sn.px.eth, link:sn.px.link, sol:sn.px.sol, trx:sn.px.trx},
@@ -2067,6 +2073,111 @@ function recordToday(sn) {
   S.history = S.history.filter(h => h.d !== d).concat(rec).sort((a, b) => a.d < b.d ? -1 : 1);
   if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
   save();
+}
+/* ---------- 日付が変わった時点の値でその日を締める ----------
+   以前は、その日に最後に更新したときの値がそのまま「その日の値」になっていた（2026-12-26 ユーザーの指摘）。
+   iPhone のアプリは閉じている間は動けないので、午前0時に自分で起きて取ることはできない。
+   代わりに、次に開いたとき（開いたままなら0時を過ぎてすぐ）に、午前0時ちょうどの価格を取り寄せて計算し直す。
+   枚数は過去の分を取れないので、その日の最後の記録のもの。開かなかった日は、その前の記録の枚数で埋める（30日前まで）。
+   S.closed は締め終わった日。それより前には触らないので、自分で消した日は戻ってこない */
+const HOUR = 3600e3, CLOSE_MAX = 30;
+const midOf = d => { const [y, m, n] = d.split('-').map(Number); return +new Date(y, m - 1, n + 1); };
+/* 1時間足 [[始まり, 始値, 終値], …] から、時刻 t の価格。t に始まる足の始値、無ければ直前3時間以内の終値 */
+function barAt(rows, t) {
+  let b = null;
+  for (const r of rows) { if (r[0] === t && r[1] > 0) return r[1]; if (r[0] < t && t - r[0] <= 3 * HOUR && r[2] > 0 && (!b || r[0] > b[0])) b = r; }
+  return b ? b[2] : 0;
+}
+/* ts の各時刻のドル価格。Coinbase → Gate.io → Bitget。全部の時刻がそろった取得先だけ使う */
+async function usdAt(id, ts, fx) {
+  const a = Math.min(...ts) - 3 * HOUR, b = Math.min(Date.now(), Math.max(...ts) + HOUR), t = exSym(id);
+  const parts = async (span, f) => { let out = []; for (let x = a; x < b; x += span) out = out.concat(await f(x, Math.min(b, x + span))); return out; };
+  const tries = [];
+  if (CB[id]) tries.push(() => parts(290 * HOUR, async (x, y) => (await getJSON('https://api.exchange.coinbase.com/products/' + CB[id] + '-USD/candles?granularity=3600&start=' +
+    new Date(x).toISOString() + '&end=' + new Date(y).toISOString())).map(c => [c[0] * 1000, num(c[3]), num(c[4])])));
+  if (t) {
+    tries.push(() => parts(900 * HOUR, async (x, y) => (await getJSON('https://api.gateio.ws/api/v4/spot/candlesticks?currency_pair=' + t + '_USDT&interval=1h&from=' +
+      Math.floor(x / 1000) + '&to=' + Math.floor(y / 1000))).map(c => [c[0] * 1000, num(c[5]), num(c[2])])));
+    tries.push(() => parts(190 * HOUR, async (x, y) => ((await getJSON('https://api.bitget.com/api/v2/spot/market/candles?symbol=' + t + 'USDT&granularity=1h&startTime=' +
+      Math.floor(x) + '&endTime=' + Math.floor(y) + '&limit=300')).data || []).map(c => [num(c[0]), num(c[1]), num(c[4])])));
+  }
+  for (const f of tries) {
+    try { const rows = await f(), v = ts.map(x => barAt(rows, x)); if (v.every((p, i) => p > 0 && pxSane(id, p * fx[i]))) return v; } catch (e) {}
+  }
+  return null;
+}
+/* ts の各時刻の円価格（CoinGecko。いちばん近い点）。休み中なら明けるのを待つ */
+async function cgAt(id, ts) {
+  if (Date.now() < cgHold) await wait(cgHold - Date.now() + 500);
+  const old = Date.now() - Math.min(...ts), days = old < 23 * HOUR ? 1 : Math.ceil(old / 864e5) + 1;
+  const j = await cg('https://api.coingecko.com/api/v3/coins/' + encodeURIComponent(id) + '/market_chart?vs_currency=jpy&days=' + days);
+  const v = ts.map(t => { let b = null; ((j && j.prices) || []).forEach(p => { if (p[1] > 0 && (!b || Math.abs(p[0] - t) < Math.abs(b[0] - t))) b = p; }); return b && Math.abs(b[0] - t) <= 2 * HOUR ? b[1] : 0; });
+  if (!v.every(p => p > 0)) throw new Error('no data');
+  return v;
+}
+/* 記録1件の中のコイン [{k, id, q, sh:割合}]。記録したときに値段の無かったコインは数えない */
+const recCoins = h => MAIN.map(c => ({k:c.k, id:c.cg, q:+h.q[c.k] || 0, sh:+h.r[c.k] || 0}))
+  .concat(Object.keys(h.oq || {}).filter(id => h.c && ('o:' + id) in h.c).map(id => ({k:'o:' + id, id, q:+h.oq[id] || 0, sh:+h.c['o:' + id] || 0}))).filter(x => x.q > 0);
+/* 締める日と、枚数のもとにする記録。[{d, base}] の古い順 */
+function closeTodo() {
+  const y = shiftDay(dayKey(), -1);
+  if (S.closed > y) S.closed = y;   /* 時差のある所へ動いて、日付が戻ったとき */
+  const H = S.history.filter(h => h.oq && h.total > 0).sort((a, b) => dcmp(a.d, b.d)), out = [];
+  if (!H.length) return out;
+  let d = S.closed ? shiftDay(S.closed, 1) : H[0].d;
+  const min = shiftDay(y, 1 - CLOSE_MAX); if (d < min) d = min;
+  for (; d <= y; d = shiftDay(d, 1)) {
+    const base = H.filter(h => h.d <= d).slice(-1)[0], own = S.history.find(h => h.d === d);
+    if (base && (!own || own === base)) out.push({d, base, own:!!own});
+  }
+  return out;
+}
+let closing = false;
+async function closeDays() {
+  if (closing || navigator.onLine === false) return;
+  const y = shiftDay(dayKey(), -1);
+  if (S.closed === y) return;
+  const L = closeTodo(); if (!L.length) return;
+  const T = C.close && C.close.to === y ? C.close : {to:y, n:0, at:0};
+  if (Date.now() - T.at < 2 * 60e3) return;
+  closing = true;
+  try {
+    T.at = Date.now(); T.n++; C.close = T; saveC();
+    const ts = L.map(x => midOf(x.d)), ids = [...new Set(L.flatMap(x => recCoins(x.base).map(c => c.id)))], P = {};
+    /* その時点の為替。USDT の円価格で見る。取れなければ、2回目からは今の為替で代える */
+    let fx;
+    try { fx = await cgAt('tether', ts); } catch (e) { if (T.n < 2) throw e; const f = await usdJpy(); fx = ts.map(() => f); }
+    await Promise.all(ids.map(async id => { const v = await usdAt(id, ts, fx); if (v) P[id] = v.map((p, i) => p * fx[i]); }));
+    for (const id of ids.filter(x => !P[x])) { try { P[id] = await cgAt(id, ts); } catch (e) {} await wait(700); }
+    /* 取れないコインが残ったら少しあとでやり直す。3回目からは、そのコインだけ最後に更新したときの値段のままにする */
+    const miss = ids.filter(id => !P[id]);
+    if (miss.length && (T.n < 3 || miss.length === ids.length)) throw new Error('close ' + miss.join(','));
+    /* 取っている間に記録やバックアップが変わっていることがあるので、もう一度見直してから書く */
+    const at = new Map(L.map((x, i) => [x.d, i])), now = closeTodo();
+    if (now.some(x => !at.has(x.d) || recCoins(x.base).some(c => !ids.includes(c.id)))) return;
+    let prev = null;
+    now.forEach(x => {
+      const b = !x.own && prev ? prev : x.base, i = at.get(x.d), v = {}, pOf = {};
+      recCoins(b).forEach(c => { const p = P[c.id] ? P[c.id][i] : c.sh * b.total / c.q; v[c.k] = c.q * p; if (P[c.id]) pOf[c.id] = p; });
+      const total = Object.values(v).reduce((a, n) => a + n, 0); if (!(total > 0)) return;
+      const sh = k => +((v[k] || 0) / total).toFixed(4), c = {};
+      Object.keys(v).filter(k => k.indexOf('o:') === 0).forEach(k => c[k] = sh(k));
+      const r = {btc:sh('btc'), eth:sh('eth'), link:sh('link'), other:+(Object.keys(v).filter(k => k.indexOf('o:') === 0).reduce((a, k) => a + v[k], 0) / total).toFixed(4)};
+      const pid = {eth:'ethereum', link:'chainlink', sol:'solana', trx:'tron'}, px = {};
+      Object.keys(b.px || {}).forEach(k => { px[k] = pOf[pid[k] || (CHAINS[k] && CHAINS[k].id)] || b.px[k]; });
+      const rec = {d:x.d, total:Math.round(total), r, q:{...b.q}, c, oq:{...b.oq}, sq:{}, px, at:midOf(x.d), cl:1};
+      /* 開かなかった日のステーク枚数は分からないので入れない（報酬・実績年率は、前後の記録の間で数える） */
+      if (x.own) { rec.sl = b.sl; rec.sq = b.sq || {}; } else rec.fill = 1;
+      S.history = S.history.filter(h => h.d !== x.d).concat(rec);
+      prev = rec;
+    });
+    S.history.sort((a, b) => dcmp(a.d, b.d));
+    if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
+    S.closed = y; S.history.forEach(h => { if (h.d < y) delete h.oq; });
+    delete C.close; saveC(); save();
+    await handFree(); render();
+  } catch (e) { logErr('日付の締め', e); }
+  finally { closing = false; }
 }
 function ownApr() {
   const H = S.history.filter(h => +h.sl > 0).sort((a, b) => a.d < b.d ? -1 : 1);
@@ -2468,6 +2579,9 @@ function drawStk(k) {
 }
 const openH = new Set();   /* Trend の一覧で開いている日。保存しない */
 let hAll = false;          /* Trend の一覧を全部出しているか */
+/* いつの値か。午前0時の価格で締めた日か、最後に更新したときのままか */
+const hAt = h => h.cl ? '日付が変わった時点（24:00）の価格' + (h.fill ? '。この日は更新がなかったので、枚数は前の記録のものです' : '')
+  : h.at ? esc(fmtTime(h.at)) + ' に更新したときの値' : '';
 function renderHist() {
   const all = S.history.slice().sort((a, b) => dcmp(a.d, b.d));
   document.querySelectorAll('[data-h]').forEach(b => b.classList.toggle('on', b.dataset.h === S.hmode));
@@ -2502,6 +2616,7 @@ function renderHist() {
       <button class="del" data-del="${esc(h.d)}">削除</button>
       <div class="dwrap${op ? ' open' : ''}"${op ? '' : ' inert'}><div class="din">
         <div class="stack">${K.filter(k => m[k] > 0).map(k => `<span style="width:${m[k] * 100}%;background:${tCol(k)}" title="${esc(tSym(k))}"></span>`).join('')}</div>
+        <div class="hat">${hAt(h)}</div>
         <div class="hsh num">${K.filter(k => m[k] >= 0.0005).map(k => `<span><i style="background:${tCol(k)}"></i>${esc(tSym(k))} ${pct(m[k])}</span>`).join('')}</div>
       </div></div></div>`;
   }).join('') + (R.length > 3 ? `<div class="hmore"><button class="btn sm" data-hall="1">${hAll ? '3日分に戻す' : 'すべて見る（' + R.length + '日分）'}</button></div>` : '') +
@@ -3476,12 +3591,16 @@ $('hflip').addEventListener('click', e => {
 $('hbFig').addEventListener('pointerdown', hbPick);
 $('hbFig').addEventListener('pointermove', e => { if (e.pointerType === 'mouse' || e.buttons) hbPick(e); });
 /* 「○分前」が止まって見えないように、30秒ごとに書き替える */
+let tickDay = dayKey();
 /* 30秒ごとに「◯分前」を書き直し、設定した間隔がたっていれば取り直す。
    以前は開いている間に間隔の設定が効いておらず、戻ってきたときにしか見ていなかった */
 setInterval(() => {
   if (document.hidden) return;
   if (C.t.prices) $('updated').textContent = updLabel();
-  if (S.interval && !locked && C.t.last && Date.now() - C.t.last > S.interval * 60e3) refresh();
+  /* 開いたまま日付が変わったら、すぐ取り直して新しい日の記録を始める。前の日は closeDays() が午前0時の価格で締める */
+  const nd = dayKey() !== tickDay; tickDay = dayKey();
+  if (S.interval && !locked && C.t.last && (nd || Date.now() - C.t.last > S.interval * 60e3)) refresh();
+  else closeDays();
 }, 30000);
 /* 積立額はマイナスにしない（±ボタンと同じ扱い） */
 /* アドレスを変えたときは、形のチェックをすぐ出す（取り終わるまで出なかったので、反応がないように見えていた） */
