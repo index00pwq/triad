@@ -587,8 +587,12 @@ textarea{min-height:96px;font-size:13px}
         <button class="btn" id="fileBtn">ファイルから読む</button>
         <button class="btn" id="csvBtn">CSVで書き出す</button>
       </div>
-      <input type="file" id="fileIn" accept=".json,application/json" style="position:absolute;left:-9999px;width:1px;height:1px">
+      <input type="file" id="fileIn" style="position:absolute;left:-9999px;width:1px;height:1px">
       <p class="note" id="bkAt"></p>
+      <div class="field" style="margin-top:14px">
+        <div class="step"><button class="btn sm" id="rbBtn">過去30日の記録を作り直す</button></div>
+        <p class="note" id="rbMsg">記録が消えてしまったとき用です。先にアドレスと手入力の枚数を全部入れてから押してください。記録のない日だけを、その日の終わりの価格と「いまの枚数」で計算して埋めます。途中で買った分は分からないので目安です。</p>
+      </div>
       <label class="chk"><input type="checkbox" id="bkNag"><span>30日バックアップしていないとき、Assets で知らせる</span></label>
       <details style="margin-top:14px">
         <summary style="font-size:13px;color:var(--mute);cursor:pointer;min-height:36px">文字でやりとりする（コピペ）</summary>
@@ -1165,7 +1169,7 @@ const STAKE_KEYS = ['eth', 'link', 'sol', 'trx'];
 const HKEEP = 800;
 
 /* 初期値に実データを入れないこと。アドレスと枚数はこのスマホのlocalStorageにだけ入る */
-const DEF = {ethAddr:'', closed:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
+const DEF = {ethAddr:'', closed:'', back:'', btcAddr:'', solAddr:'', trxAddr:'', ltcAddr:'',
   stakedEth:0, stakedSol:0, manual:{btc:0, eth:0, link:0},
   others:OTHER_DEF, gone:[], tgt:{}, monthly:10000,
   aprOverride:{eth:null, link:null, sol:null, trx:null},
@@ -1286,6 +1290,7 @@ function migrate() {
   S.hide = S.hide === true;
   if (S.cur !== 'usd') S.cur = 'jpy';
   if (!/^\d{4}-\d{2}-\d{2}$/.test(S.closed)) S.closed = '';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(S.back)) S.back = '';
   if (S.sort !== 'fixed') S.sort = 'value';
   if (![0, 5, 10, 30, 60].includes(+S.interval)) S.interval = 10;
   /* 買った記録。その他のコインは 'o:<id>'。約定の内容（gq・px・手数料・為替）と、届くのを待つ印 w も残す
@@ -1779,7 +1784,7 @@ async function fetchOthers() {
 const status = {};
 /* 診断用の記録。取れなかった理由やエラーを、最新30件だけ C.log に残す（設定 → Data → Diagnostics で見てコピーできる）。
    アドレスらしき文字列は伏せてから残す */
-const BUILD = '2026-12-26b';
+const BUILD = '2026-12-26c';
 const redact = t => String(t == null ? '' : t)
   .replace(/0x[0-9a-fA-F]{8,}/g, '0x…')
   .replace(/\b(bc1|ltc1|tb1)[0-9a-z]{10,}/gi, '$1…')
@@ -2130,14 +2135,25 @@ function closeTodo() {
     const base = H.filter(h => h.d <= d).slice(-1)[0], own = S.history.find(h => h.d === d);
     if (base && (!own || own === base)) out.push({d, base, own:!!own});
   }
+  /* 「過去30日の記録を作り直す」（S.back から）。記録のない日だけを、いちばん新しい記録の枚数（＝作り直したときの枚数）で埋める。
+     前に作り直した日（est）は、アドレスを足したあとなどにもう一度計算できるようにする */
+  if (S.back) {
+    const have = new Set(out.map(x => x.d));
+    for (let e = S.back < min ? min : S.back; e <= y; e = shiftDay(e, 1)) {
+      const own = S.history.find(h => h.d === e);
+      if (!have.has(e) && (!own || own.est)) out.push({d:e, base:H[H.length - 1], own:false, est:true});
+    }
+    out.sort((a, b) => dcmp(a.d, b.d));
+  }
   return out;
 }
 let closing = false;
 async function closeDays() {
   if (closing || navigator.onLine === false) return;
   const y = shiftDay(dayKey(), -1);
-  if (S.closed === y) return;
-  const L = closeTodo(); if (!L.length) return;
+  if (S.closed === y && !S.back) return;
+  const L = closeTodo();
+  if (!L.length) { if (S.back && S.history.some(h => h.oq)) { S.back = ''; save(); $('rbMsg').textContent = '埋める日はありませんでした。'; } return; }
   const T = C.close && C.close.to === y ? C.close : {to:y, n:0, at:0};
   if (Date.now() - T.at < 2 * 60e3) return;
   closing = true;
@@ -2157,7 +2173,7 @@ async function closeDays() {
     if (now.some(x => !at.has(x.d) || recCoins(x.base).some(c => !ids.includes(c.id)))) return;
     let prev = null;
     now.forEach(x => {
-      const b = !x.own && prev ? prev : x.base, i = at.get(x.d), v = {}, pOf = {};
+      const b = !x.own && !x.est && prev ? prev : x.base, i = at.get(x.d), v = {}, pOf = {};
       recCoins(b).forEach(c => { const p = P[c.id] ? P[c.id][i] : c.sh * b.total / c.q; v[c.k] = c.q * p; if (P[c.id]) pOf[c.id] = p; });
       const total = Object.values(v).reduce((a, n) => a + n, 0); if (!(total > 0)) return;
       const sh = k => +((v[k] || 0) / total).toFixed(4), c = {};
@@ -2167,16 +2183,17 @@ async function closeDays() {
       Object.keys(b.px || {}).forEach(k => { px[k] = pOf[pid[k] || (CHAINS[k] && CHAINS[k].id)] || b.px[k]; });
       const rec = {d:x.d, total:Math.round(total), r, q:{...b.q}, c, oq:{...b.oq}, sq:{}, px, at:midOf(x.d), cl:1};
       /* 開かなかった日のステーク枚数は分からないので入れない（報酬・実績年率は、前後の記録の間で数える） */
-      if (x.own) { rec.sl = b.sl; rec.sq = b.sq || {}; } else rec.fill = 1;
+      if (x.own) { rec.sl = b.sl; rec.sq = b.sq || {}; } else if (x.est) rec.est = 1; else rec.fill = 1;
       S.history = S.history.filter(h => h.d !== x.d).concat(rec);
-      prev = rec;
+      if (!x.est) prev = rec;
     });
     S.history.sort((a, b) => dcmp(a.d, b.d));
     if (S.history.length > HKEEP) S.history = S.history.slice(-HKEEP);
     S.closed = y; S.history.forEach(h => { if (h.d < y) delete h.oq; });
+    if (S.back) { S.back = ''; $('rbMsg').textContent = now.filter(x => x.est).length + '日分の記録を作り直しました。Trend で見られます。'; }
     delete C.close; saveC(); save();
     await handFree(); render();
-  } catch (e) { logErr('日付の締め', e); }
+  } catch (e) { logErr('日付の締め', e); if (S.back) $('rbMsg').textContent = '過去の価格が取れませんでした。アプリを開いたままにしておくと、2分ほどでやり直します。'; }
   finally { closing = false; }
 }
 function ownApr() {
@@ -2580,7 +2597,7 @@ function drawStk(k) {
 const openH = new Set();   /* Trend の一覧で開いている日。保存しない */
 let hAll = false;          /* Trend の一覧を全部出しているか */
 /* いつの値か。午前0時の価格で締めた日か、最後に更新したときのままか */
-const hAt = h => h.cl ? '日付が変わった時点（24:00）の価格' + (h.fill ? '。この日は更新がなかったので、枚数は前の記録のものです' : '')
+const hAt = h => h.est ? 'あとから作り直した記録（目安）。日付が変わった時点（24:00）の価格に、作り直したときの枚数を掛けています' : h.cl ? '日付が変わった時点（24:00）の価格' + (h.fill ? '。この日は更新がなかったので、枚数は前の記録のものです' : '')
   : h.at ? esc(fmtTime(h.at)) + ' に更新したときの値' : '';
 function renderHist() {
   const all = S.history.slice().sort((a, b) => dcmp(a.d, b.d));
@@ -3225,6 +3242,9 @@ function renderTop(sn) {
   $('chips').innerHTML = Object.keys(status).filter(k => status[k] === 'ng')
     .map(k => `<button class="chip ${status[k]}" data-job="${esc(k)}" title="${status[k] === 'ng' ? 'タップでもう一度取得' : 'タップで取り直す'}">${esc(k)}${status[k] === 'ng' ? ' ↻' : ''}</button>`).join('');
   const n = [];
+  /* 入れ直した直後などで空っぽのとき。戻す入口をいちばん上に出す */
+  const blank = S.history.length < 2 && !['ethAddr', 'btcAddr', 'solAddr', 'trxAddr', 'ltcAddr'].some(k => S[k]) && !S.others.some(o => o.addr || num(o.q) > 0) && !MAIN.some(c => num(S.manual[c.k]) > 0);
+  if (blank) n.push(['前に使っていた記録があるなら、バックアップのファイル（triad-backup-….json）から戻せます。', null, null, null, 3]);
   if (!S.ethAddr && !S.btcAddr) n.push(['設定でウォレットのアドレスを入れると、BTC・ETH・stLINKの枚数を自動で取ってきます。', 'set', 'アドレスを入れる', 'g-hold']);
   if (saveFail) n.unshift(['この端末に保存できませんでした（空き容量が足りないかもしれません）。閉じると直近の変更が消えるので、バックアップを取ってください。', 'set', 'バックアップする', 'g-data']);
   if (navigator.onLine === false) n.push(['いまオフラインです。表示しているのは、最後に取れたときの数字です。', null, null]);
@@ -3235,7 +3255,7 @@ function renderTop(sn) {
   /* 払った額を打っている途中に描き直すと、入力が消えるので待つ */
   if ($('notice').contains(document.activeElement)) return;
   $('notice').innerHTML = wnewHtml() + n.map(([t, go, lab, open, bk]) =>
-    `<div class="notice">${esc(t)}${go ? `<div class="step"><button class="btn sm dark" data-go="${go}"${open ? ` data-open="${open}"` : ''}>${esc(lab)}</button>${bk === 1 ? '<button class="btn sm" data-bkx="later">あとで</button><button class="btn sm" data-bkx="off">もう出さない</button>' : ''}</div>` : bk === 2 ? '<div class="step"><button class="btn sm" data-bkx="a2hs">閉じる</button></div>' : ''}</div>`).join('');
+    `<div class="notice">${esc(t)}${go ? `<div class="step"><button class="btn sm dark" data-go="${go}"${open ? ` data-open="${open}"` : ''}>${esc(lab)}</button>${bk === 1 ? '<button class="btn sm" data-bkx="later">あとで</button><button class="btn sm" data-bkx="off">もう出さない</button>' : ''}</div>` : bk === 2 ? '<div class="step"><button class="btn sm" data-bkx="a2hs">閉じる</button></div>' : bk === 3 ? '<div class="step"><button class="btn sm dark" data-restore="1">ファイルから戻す</button></div>' : ''}</div>`).join('');
 }
 /* 描くのは今見ている画面だけ。ほかの画面は「描き直しが要る」印だけ付けて、開いたときに描く。
    以前はタブを押すたび・更新のたびに全画面（グラフ込み）を描き直していて、これがもたつきの元だった */
@@ -3332,6 +3352,7 @@ document.addEventListener('click', e => {
   if (bfe) { bf.fee = bfe.dataset.bfee; renderBuyForm(); return; }
   const be = e.target.closest('[data-bedit]');
   if (be && !e.target.closest('[data-delbuy]')) { const i = +be.dataset.bedit; if (S.buys[i]) bOpen({edit:i}); return; }
+  if (e.target.closest('[data-restore]')) { $('fileIn').click(); return; }
   const g = e.target.closest('[data-go]');
   if (g) {
     show(g.dataset.go);
@@ -3679,6 +3700,7 @@ $('fileIn').addEventListener('change', async e => {
     /* JSON の読み取りエラーは英語で長いので、そのまま出さない */
     const why = err instanceof SyntaxError ? '中身がバックアップの形ではありません' : String(err.message || err);
     $('bkMsg').textContent = '読み込めませんでした（' + why + '）。Triadの「ファイルに保存」で書き出したファイルを選んでください。';
+    if (S.view !== 'set') { show('set'); $('g-data').open = true; $('bkMsg').scrollIntoView({block:'center'}); }
   }
   e.target.value = '';
 });
@@ -3719,6 +3741,15 @@ $('dgCopy').addEventListener('click', async () => {
   catch (e) { $('backup').value = t; $('dgMsg').textContent = 'コピーできなかったので、上の「文字でやりとりする」の欄に出しました。'; }
 });
 $('dgClear').addEventListener('click', () => { C.log = []; saveC(); renderDiag(); $('dgMsg').textContent = '消しました。'; });
+$('rbBtn').addEventListener('click', async () => {
+  $('rbMsg').textContent = '枚数を取り直しています…';
+  await refresh();
+  if (!S.history.some(h => h.d === dayKey() && h.oq && h.total > 0)) { $('rbMsg').textContent = '先に、アドレスか手入力の枚数を入れてください。'; return; }
+  if (Object.keys(status).some(k => k !== '年率' && status[k] === 'ng')) { $('rbMsg').textContent = '取れなかった項目があります。このまま作ると金額が足りなくなるので、少し待ってからもう一度押してください。'; return; }
+  S.back = shiftDay(dayKey(), -CLOSE_MAX); delete C.close; save();
+  $('rbMsg').textContent = '過去の価格を取っています…（1分ほどかかることがあります）';
+  closeDays();
+});
 $('impBtn').addEventListener('click', () => {
   try { applyBackup($('backup').value); $('bkMsg').textContent = '読み込みました。'; }
   catch(e) { $('bkMsg').textContent = '読み込めませんでした。書き出した文字をそのまま貼り付けてください。'; }
